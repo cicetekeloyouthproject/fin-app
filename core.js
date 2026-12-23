@@ -97,6 +97,16 @@ function finReqShare(q, acct) {
   var tot = 0, m = 0; q.items.forEach(function (it) { var x = Number(it.amount) || 0; tot += x; if ((it.acct || base) === acct) m += x; });
   return tot > 0 ? m / tot : (base === acct ? 1 : 0);
 }
+/* beta 1.46 (Ana, 22/12): a payment on a voucher comes out of the bank account written on the voucher, also when the request is of another
+   department (chicken feed of Agriculture paid from Piggery). Without a voucher, or without its account: the account of the department */
+function finVBank(db, id) { var v = id ? finFind(db.vouchers || [], id) : null; return v && !v.cancelled && v.bank ? v.bank : ''; }
+function finPayShare(db, q, p, acct) { var b = finVBank(db, p.v); return b ? (b === acct ? 1 : 0) : finReqShare(q, acct); }
+function finOwedOn(db, q, acct) {
+  if (q.status !== 'Approved' || q.closed) return 0;
+  var rest = Math.max(0, q.amount - finPaid(q)), out = 0;
+  if (q.voucherId) finVParts(db, q.id).forEach(function (x) { if (!x.v.bank) return; var l = Math.min(rest, Math.max(0, x.amount - finGivenOn(db, q, x.v))); rest -= l; if (x.v.bank === acct) out += l; });
+  return out + rest * finReqShare(q, acct);
+}
 function finCanRev(u, r) { if (r.by === u.id) return false; if (r.to) return r.to === u.id; if (r.stage) return finRevParts(u).indexOf(r.stage) >= 0; return finFinal(u, r.section); }
 /* who reviews a new request (Mauro, 25/11). Nobody reviews his own request: Mulenga's requests go to Chiwele, Chiwele's to
    Mulenga, the education reviewer's to the social reviewer. Then the department goes to the reviewer it is set on (Mauro, 1/12).
@@ -242,6 +252,35 @@ function finStmt(db, u) { return !!u.admin || !!u.stmt || (!finAnyTick(db, 'stmt
 function finBankGo(db, u) { return !!u.admin || !!u.bankGo || finStmt(db, u) || (!finAnyTick(db, 'bankGo') && u.role === 'director'); }
 function finTransfers(db, u) { return !!u.admin || !!u.transfers; }
 function finByTransfer(db, q) { return q.pay === 'bank' && finAnyTick(db, 'transfers'); }
+/* beta 1.46 (Mauro, 22/12): the requests asked or reviewed by who writes the bank statements (Chiwele) are followed by that person to the end:
+   transfer with its proof, or cash with the withdrawal; the receipts of the cash; the check before printing and storing.
+   A transfer closes with its proof, only cash needs a receipt. The other requests stay with Elisabeth, as before */
+function finPlainName(n) { return String(n || '').replace(/ \(entered by .*\)$/, ''); }
+function finIsKeeper(u) { return !!u && u.active !== false && !u.deleted && u.role === 'accountant' && !!u.stmt && finPays(u); }
+function finKeeper(users, q) {
+  for (var i = 0; q && i < (users || []).length; i++) { var x = users[i], n = finPlainName(x.name); if (finIsKeeper(x) && (q.by === x.id || finPlainName(q.revBy) === n || (q.checkBy && finPlainName(q.checkBy.by) === n))) return x; }
+  return null;
+}
+function finVKeeper(users, reqs, v) { for (var i = 0; i < (v.lines || []).length; i++) { var k = finKeeper(users, finFind(reqs, v.lines[i].id)); if (k) return k; } return null; }
+/* who ticks the receipt of this request, and who closes this voucher */
+function finRcptOf(users, u, q) { var k = finKeeper(users, q); return !!u.admin || (k ? k.id === u.id : u.role === 'vouchers'); }
+function finCloses(users, reqs, u, v) { var k = finVKeeper(users, reqs, v); return !!u.admin || (k ? k.id === u.id : u.role === 'vouchers'); }
+function finCashPaid(q) { var p = (q.pays || []).filter(function (x) { return x.amount > 0; }); return p.length ? p.some(function (x) { return (x.pay || q.pay) === 'cash'; }) : q.pay === 'cash'; }
+function finNeedsRcpt(users, q) { return !finKeeper(users, q) || finCashPaid(q); }
+/* what a line of a voucher still misses: the money given or the transfer, its proof, the receipt; '' when nothing */
+function finLineLack(db, v, l) {
+  var q = finFind(db.requests, l.id); if (!q) return 'request';
+  if (q.status !== 'Paid' && finGivenOn(db, q, v) < l.amount - 0.005) return 'given';
+  var k = finKeeper(db.users, q), p = finVParts(db, q.id), first = p.length ? p[0].v.id : v.id;
+  if (k && (q.pays || []).some(function (x) { return x.amount > 0 && (x.v ? x.v === v.id : v.id === first) && (x.pay || q.pay) === 'bank' && !x.photo; })) return 'proof';
+  var last = finVLast(db, q); if (last && last.id === v.id && !q.receipt && finNeedsRcpt(db.users, q)) return 'receipt';
+  return '';
+}
+/* the cash of a voucher: what is taken out of the bank for it; the transfers are not in it */
+function finVCash(db, v) {
+  var bank = 0, cash = 0; (v.lines || []).forEach(function (l) { var q = finFind(db.requests, l.id); if (q && finByTransfer(db, q)) bank += l.amount; else cash += l.amount; });
+  return bank && cash ? Math.round(cash * 100) / 100 : v.actual != null ? v.actual : v.total || 0;
+}
 /* beta 1.26 (Elisabeth, 14/12): a request can be paid with more vouchers, half at the start of the month and half at the end.
    Each line of a voucher carries its part; the receipt of the whole request goes with the voucher of the last part */
 function finVParts(db, id, skip) { var o = []; (db.vouchers || []).forEach(function (v) { if (v.cancelled || v.id === skip) return; (v.lines || []).forEach(function (l) { if (l.id === id) o.push({ v: v, amount: l.amount }); }); }); return o.sort(function (a, b) { return (a.v.date || '') < (b.v.date || '') ? -1 : (a.v.date || '') > (b.v.date || '') ? 1 : (Number(a.v.no) || 0) - (Number(b.v.no) || 0); }); }
@@ -302,10 +341,9 @@ function finAvailA(db, acct, ym) {
   /* beta 1.26: the money put in the bank after the balance */
   (s.deposits || []).forEach(function (x) { if (x.acct === acct && (last ? (x.at && last.at ? x.at >= last.at : x.date >= last.day) : finWeekKey(x.date) >= keys[0])) sum += x.amount; });
   (db.requests || []).forEach(function (q) {
-    var sh = finReqShare(q, acct); if (!sh) return;
     var ps = q.pays ? q.pays : (q.status === 'Paid' ? [{ at: q.paidAt, date: finToday(q.paidAt), amount: q.amount }] : []);
-    ps.forEach(function (p) { if (last) { if (p.at ? p.at > last.at : p.date > last.day) sum -= p.amount * sh; } else if (finWeekKey(p.date) >= keys[0]) sum -= p.amount * sh; });
-    if (q.status === 'Approved' && !q.closed) sum -= Math.max(0, q.amount - finPaid(q)) * sh;
+    ps.forEach(function (p) { if (last ? (p.at ? p.at > last.at : p.date > last.day) : finWeekKey(p.date) >= keys[0]) sum -= p.amount * finPayShare(db, q, p, acct); });
+    sum -= finOwedOn(db, q, acct);
   });
   /* beta 1.27: the fixed payments paid after the balance, and those still to pay this month */
   finArr(s.fixedPaid).forEach(function (x) { if (x.acct === acct && x.amount > 0 && (last ? (x.at && last.at ? x.at >= last.at : x.date >= last.day) : finWeekKey(x.date) >= keys[0])) sum -= x.amount; });
@@ -313,10 +351,10 @@ function finAvailA(db, acct, ym) {
   return Math.round(sum * 100) / 100;
 }
 /* the paid requests of a section whose receipt is not in yet, paid before the month of today (Gloria, 9/12) */
-function finMissing(reqs, sec, today, s, who) {
+function finMissing(reqs, sec, today, s, who, users) {
   var rule = finRcptRule(s, sec);
   if (rule.block === 'none') return [];
-  return (reqs || []).filter(function (q) { return q.section === sec && q.status === 'Paid' && !q.receipt && finPaid(q) > 0 && today > finRcptDue(s, q) && (rule.block !== 'person' || !who || q.by === who || q.behalfId === who); });
+  return (reqs || []).filter(function (q) { return q.section === sec && q.status === 'Paid' && !q.receipt && finPaid(q) > 0 && finNeedsRcpt(users, q) && today > finRcptDue(s, q) && (rule.block !== 'person' || !who || q.by === who || q.behalfId === who); });
 }
 /* beta 1.34 (Mauro, 17/12): the rule of the receipts of each department, changed in the Rules. Due: at the end of the month the money was given
    (days 0, as before) or a number of days after; when it is late: the department cannot ask, only the person who asked, or nobody is stopped */
@@ -533,7 +571,29 @@ var FIN_ANSWERED = [
   ['answered in beta 1.37', '', 'remove the options to add to drafts', '2026-12-18T08:00:00.000Z', ''],
   ['answered in beta 1.37', '', 'I would like a sub banner in the payment vouchers', '2026-12-18T08:00:00.000Z', ''],
   ['answered in beta 1.37', '', 'I want a sub banner with other options for from the bank', '2026-12-18T08:00:00.000Z', ''],
-  ['answered in beta 1.37', '', 'Here also put the filter to see the budgets', '2026-12-18T08:00:00.000Z', '']
+  ['answered in beta 1.37', '', 'Here also put the filter to see the budgets', '2026-12-18T08:00:00.000Z', ''],
+  /* solved in 1.42 and 1.45, left open because they were not written here; then the 8 of 22/12. Every version writes here what it answers */
+  ['answered in beta 1.42', '', 'Why is there always this bug', '2026-12-18T07:00:00.000Z', '2026-12-21T09:00:00.000Z'],
+  ['answered in beta 1.42', '', 'if there are no requests this is', '2026-12-18T07:00:00.000Z', '2026-12-21T09:00:00.000Z'],
+  ['answered in beta 1.42', '', 'The message should be the reviwer', '2026-12-21T05:00:00.000Z', '2026-12-21T09:00:00.000Z'],
+  ['answered in beta 1.42', '', 'there should be a dropdown menu of which department', '2026-12-21T05:00:00.000Z', '2026-12-21T09:00:00.000Z'],
+  ['answered in beta 1.42', '', 'in the case of the commercial parts, they should also fill', '2026-12-21T05:00:00.000Z', '2026-12-21T09:00:00.000Z'],
+  ['answered in beta 1.42', '', 'in the social part Chiwele should also be able', '2026-12-21T05:00:00.000Z', '2026-12-21T09:00:00.000Z'],
+  ['answered in beta 1.42', '', 'The second account chiwele added', '2026-12-21T05:00:00.000Z', '2026-12-21T09:00:00.000Z'],
+  ['answered in beta 1.42', '', 'From which account should this be taken', '2026-12-21T05:00:00.000Z', '2026-12-21T09:00:00.000Z'],
+  ['answered in beta 1.45', '', 'Can you these buttons smaller', '2026-12-21T11:00:00.000Z', '2026-12-21T15:30:00.000Z'],
+  ['answered in beta 1.45', '', 'Instead of word replace by Search', '2026-12-21T11:00:00.000Z', '2026-12-21T15:30:00.000Z'],
+  ['answered in beta 1.45', '', 'Supplier should be at the top', '2026-12-21T11:00:00.000Z', '2026-12-21T15:30:00.000Z'],
+  ['answered in beta 1.45', '', 'Plan fixed amounts should be in the monthly plan', '2026-12-21T11:00:00.000Z', '2026-12-21T15:30:00.000Z'],
+  ['answered in beta 1.45', '', 'I like the status money taken out', '2026-12-21T11:00:00.000Z', '2026-12-21T15:30:00.000Z'],
+  ['answered in beta 1.46', '', 'This should be cash or transfer', '2026-12-22T11:00:00.000Z', '2026-12-22T14:00:00.000Z'],
+  ['answered in beta 1.46', '', 'should be able to put commas and dot', '2026-12-22T11:00:00.000Z', '2026-12-22T14:00:00.000Z'],
+  ['answered in beta 1.46', '', 'If it\'s a commercial request', '2026-12-22T11:00:00.000Z', '2026-12-22T14:00:00.000Z'],
+  ['answered in beta 1.46', '', 'Can you make the visualisation of the pictures easier', '2026-12-22T11:00:00.000Z', '2026-12-22T14:00:00.000Z'],
+  ['answered in beta 1.46', '', 'Chiwele put the proof of payments', '2026-12-22T11:00:00.000Z', '2026-12-22T14:00:00.000Z'],
+  ['answered in beta 1.46', '', 'Here add \'item\' as a unit choice', '2026-12-22T11:00:00.000Z', '2026-12-22T14:00:00.000Z'],
+  ['answered in beta 1.46', '', 'here it should be automatically \'myself\'', '2026-12-22T11:00:00.000Z', '2026-12-22T14:00:00.000Z'],
+  ['answered in beta 1.46', '', 'I don\'t like that these sub categories', '2026-12-22T11:00:00.000Z', '2026-12-22T14:00:00.000Z']
 ];
 function finAnswer(db, nowIso) {
   var out = [], cs = db.comments || [], i, j;
@@ -683,7 +743,7 @@ function finApply(db, u, op, nowIso, store, info) {
     if (now) { if (toRev || !finText(d.why)) return fail('reason'); emergency = true; d.reason = 'Emergency by the Director'; }
     if (emergency && (!finText(d.reason) || !finText(d.why))) return fail('reason');
     /* no new request while receipts of earlier months are missing (Gloria, 9/12); the Director's emergency goes through */
-    if (!now && !planKey && finMissing(db.requests, String(d.section), today, s, d.behalfId || u.id).length) return fail('receipts');
+    if (!now && !planKey && finMissing(db.requests, String(d.section), today, s, d.behalfId || u.id, db.users).length) return fail('receipts');
     if (now) { var av0 = finAvail(db, String(d.section), today.slice(0, 7)); if (av0 !== null && Math.round(amount * 100) / 100 > av0 + 0.005) return fail('money'); }
     var toU = null;
     if (toRev && d.to) { toU = finFind(db.users, String(d.to)); if (!toU || !finRevChoices(db.users, u, String(d.section)).some(function (x) { return x.id === toU.id; })) return fail('to'); }
@@ -878,7 +938,7 @@ function finApply(db, u, op, nowIso, store, info) {
     var nm = finText(d.name, 60);
     if (!d.id || !nm || FIN_ROLES.indexOf(d.role) < 0) return fail('fields');
     /* beta 1.38: the Gmail of the person, for the sign-in with Google; one person for each address */
-    if (d.email !== undefined && String(d.email).trim()) { var dem = finMail(d.email); if (!dem) return fail('email'); for (var ei = 0; ei < db.users.length; ei++) if (db.users[ei].id !== String(d.id) && !db.users[ei].deleted && finMail(db.users[ei].email) === dem) return fail('email_taken'); }
+    if (d.email !== undefined && String(d.email).trim()) { var dem = finMails(d.email); if (!dem) return fail('email'); for (var ei = 0; ei < db.users.length; ei++) if (db.users[ei].id !== String(d.id) && !db.users[ei].deleted && (finMails(db.users[ei].email) || []).some(function (y) { return dem.indexOf(y) >= 0; })) return fail('email_taken'); }
     x = finFind(db.users, d.id);
     if (!x) { if (!d.salt || !d.cred) return fail('pin'); x = { id: String(d.id), fails: 0, lockUntil: '' }; db.users.push(x); }
     if (d.deleted && x.id === u.id) return fail('self');
@@ -889,7 +949,7 @@ function finApply(db, u, op, nowIso, store, info) {
     }
     x.name = nm; x.title = finText(d.title, 40); x.role = d.role; x.sections = (d.sections || []).map(String); x.reviews = (d.reviews || []).map(String).filter(function (p) { return p === 'S' || p === 'C' || p === 'E'; }); if (x.role === 'accountant' && !x.reviews.length && (d.reviews || []).indexOf('R') >= 0) x.reviews = ['R']; if (d.acctSee !== undefined) x.acctSee = !!d.acctSee; x.depDir = x.role === 'accountant' && Array.isArray(d.depDir) ? d.depDir.map(String).filter(function (k) { return finPart(k) === 'C'; }) : []; x.admin = !!d.admin; x.bankGo = !!d.bankGo; x.stmt = !!d.stmt; x.transfers = !!d.transfers; x.revBy = x.role === 'head' && ['S', 'C', 'E'].indexOf(d.revBy) >= 0 ? d.revBy : ''; x.active = d.active !== false && !d.deleted; if (d.deleted) x.deleted = true; else delete x.deleted;
     if (d.salt && d.cred) { x.salt = String(d.salt); x.cred = String(d.cred); x.fails = 0; x.lockUntil = ''; }
-    if (d.email !== undefined) x.email = finMail(d.email);
+    if (d.email !== undefined) x.email = (finMails(d.email) || []).join(', ');
     /* the departments sent straight to a reviewer: one reviewer for each department, so a department ticked here leaves the others */
     var rd = []; (d.revDepts || []).slice(0, 80).forEach(function (c) { c = String(c); if (/^[A-Z]{3}$/.test(c) && rd.indexOf(c) < 0) rd.push(c); });
     x.revDepts = x.reviews.length && x.active ? rd : [];
@@ -1131,9 +1191,9 @@ function finApply(db, u, op, nowIso, store, info) {
     }
     if (d.what === 'recorded') { tv.recorded = on2; tv.recordedBy = on2 ? u.name : ''; tv.recordedAt = on2 ? nowIso : ''; bump(tv); audit(on2 ? 'Voucher recorded in the Excel file' : 'Voucher not recorded', 'nr ' + tv.no); return { ok: true }; }
     if (d.what !== 'receipt') return fail('fields');
-    if (!finRcpt(u)) return fail('role');
     var tl = null; for (var ti = 0; ti < tv.lines.length; ti++) if (tv.lines[ti].id === d.req) tl = tv.lines[ti];
     var tq = tl ? finFind(db.requests, tl.id) : null; if (!tl || !tq) return fail('id');
+    if (!finRcptOf(db.users, u, tq)) return fail('role');
     if (tq.status !== 'Paid') return fail('status');
     tl.receipt = on2; bump(tv);
     tq.receipt = on2; tq.receiptBy = on2 ? u.name : ''; tq.receiptAt = on2 ? nowIso : ''; if (on2) tq.receiptTick = true; else delete tq.receiptTick;
@@ -1168,7 +1228,7 @@ function finApply(db, u, op, nowIso, store, info) {
       var sa2 = sl[si].amount === '' || sl[si].amount == null ? srest : Math.round(Number(sl[si].amount) * 100) / 100;
       if (!(sa2 > 0) || sa2 > srest + 0.005) return fail('part');
       /* the receipt is Elisabeth's tick (Mauro, 9/12): others keep what is there */
-      var srec = sr.status === 'Paid' && (finRcpt(u) ? !!sl[si].receipt : !!sr.receipt);
+      var srec = sr.status === 'Paid' && (finRcptOf(db.users, u, sr) ? !!sl[si].receipt : !!sr.receipt);
       slines.push({ id: sr.id, no: sr.no || '', acct: finText(sl[si].acct, 24) || 'CYP', what: finText(sl[si].what, 80) || finText(sr.what, 80), amount: sa2, receipt: srec });
       stot += sa2;
     }
@@ -1202,13 +1262,13 @@ function finApply(db, u, op, nowIso, store, info) {
     if (!wv || wv.cancelled) return fail('id');
     if (wv.status === 'draft') return fail('status');
     if (d.clear) { if (wv.dossier) return fail('status'); delete wv.withdraw; bump(wv); audit('Withdrawal taken back', 'voucher nr ' + wv.no); return { ok: true }; }
-    var wa = d.amount === '' || d.amount == null ? (wv.actual != null ? wv.actual : wv.total) : Math.round(Number(d.amount) * 100) / 100;
+    var wa = d.amount === '' || d.amount == null ? finVCash(db, wv) : Math.round(Number(d.amount) * 100) / 100;
     if (!(wa > 0 && wa <= 100000000)) return fail('amount');
     if (d.date && (!finIsDate(d.date) || d.date > finAddDays(today, 1))) return fail('date');
     var wf = saveFile(d.photo, 'withdrawal-' + wv.id);
     wv.withdraw = { date: d.date || today, amount: wa, by: u.name, at: nowIso, note: finText(d.note, 200), photo: wf || (wv.withdraw && wv.withdraw.photo) || '' };
     bump(wv);
-    db.requests.forEach(function (q) { if (q.voucherId === wv.id) touched(q, 'Money taken from the bank', 'voucher nr ' + wv.no); });
+    db.requests.forEach(function (q) { if (q.voucherId === wv.id && !finByTransfer(db, q)) touched(q, 'Money taken from the bank', 'voucher nr ' + wv.no); });
     audit('Money taken from the bank', 'voucher nr ' + wv.no + ', K' + wa);
     return { ok: true };
   }
@@ -1216,16 +1276,12 @@ function finApply(db, u, op, nowIso, store, info) {
     var dv = finFind(db.vouchers || [], d.id), dw = d.what, don = !!d.on;
     if (!dv || dv.cancelled) return fail('id');
     if (dw === 'dossier') {
-      if (!finRcpt(u) && (d.on || !finPays(u))) return fail('role');
+      if (!finCloses(db.users, db.requests, u, dv) && (d.on || !finPays(u))) return fail('role');
       if (don) {
         if (dv.status === 'draft') return fail('status');
         /* beta 1.26: the money of the transfers does not go through a withdrawal; the receipt goes with the voucher of the last part */
         if (!dv.withdraw && dv.lines.some(function (l) { var lq = finFind(db.requests, l.id); return !lq || !finByTransfer(db, lq); })) return fail('status');
-        for (var di = 0; di < dv.lines.length; di++) {
-          var dq = finFind(db.requests, dv.lines[di].id); if (!dq) return fail('receipts');
-          if (dq.status !== 'Paid' && finGivenOn(db, dq, dv) < dv.lines[di].amount - 0.005) return fail('receipts');
-          var dl = finVLast(db, dq); if (dl && dl.id === dv.id && !dq.receipt) return fail('receipts');
-        }
+        for (var di = 0; di < dv.lines.length; di++) { var dk = finLineLack(db, dv, dv.lines[di]); if (dk) return fail(dk === 'proof' ? 'proof' : 'receipts'); }
         /* beta 1.35 (Mauro, 17/12): one end step. Elisabeth closes the dossier, and it is stored with it */
         dv.dossier = { by: u.name, at: nowIso }; dv.stored = { by: u.name, at: nowIso, auto: true };
       } else { if (dv.stored && !dv.stored.auto && !finPays(u)) return fail('status'); delete dv.dossier; delete dv.stored; }
@@ -1246,6 +1302,33 @@ function finApply(db, u, op, nowIso, store, info) {
     ov2.status = 'draft'; ov2.editBy = u.name; ov2.editAt = nowIso; bump(ov2);
     ov2.lines.forEach(function (l) { var q = finFind(db.requests, l.id); if (q) { finVSet(db, q); touched(q, 'Payment voucher, back to draft', 'nr ' + ov2.no); } });
     audit('Payment voucher back to draft', 'nr ' + ov2.no);
+    return { ok: true };
+  }
+  /* beta 1.46 (Mauro, 22/12): the bank could not send the transfer, so the requests of a voucher go on another one, for one withdrawal.
+     The first voucher stays in the list as cancelled, with where its requests went */
+  if (t === 'voucher_join') {
+    if (!finVouch(u)) return fail('role');
+    var ja = finFind(db.vouchers || [], d.id), jb = finFind(db.vouchers || [], d.to), jn = finText(d.note, 200);
+    if (!ja || !jb || ja === jb || ja.cancelled || jb.cancelled || !ja.lines.length) return fail('id');
+    if (!jn) return fail('reason');
+    if (ja.dossier || jb.dossier) return fail('stored');
+    if (ja.withdraw) return fail('withdrawn');
+    var jq = ja.lines.map(function (l) { return finFind(db.requests, l.id); }).filter(function (q) { return !!q; });
+    if (jq.some(function (q) { return finGivenOn(db, q, ja) > 0.005; })) return fail('given');
+    if (jq.length !== ja.lines.length) return fail('id');
+    var jl = jb.lines.slice(), jw = null;
+    ja.lines.forEach(function (l) { var on = jl.filter(function (x) { return x.id === l.id; })[0], c = {}, k; if (on) { c = {}; for (k in on) c[k] = on[k]; c.amount = Math.round((on.amount + l.amount) * 100) / 100; jl[jl.indexOf(on)] = c; } else jl.push(l); });
+    if (jl.length > 30) return fail('many');
+    if (jb.withdraw && d.amount != null && d.amount !== '') { jw = Math.round(Number(d.amount) * 100) / 100; if (!(jw > 0 && jw <= 100000000)) return fail('amount'); }
+    if (ja.actual != null || jb.actual != null) jb.actual = Math.round(((jb.actual != null ? jb.actual : jb.total || 0) + (ja.actual != null ? ja.actual : ja.total || 0)) * 100) / 100;
+    jb.lines = jl; jb.total = Math.round(jl.reduce(function (n, x) { return n + x.amount; }, 0) * 100) / 100; jb.editBy = u.name; jb.editAt = nowIso;
+    if (jw) jb.withdraw.amount = jw;
+    ja.cancelled = { by: u.name, at: nowIso, note: 'Added to voucher nr ' + jb.no + ': ' + jn, to: jb.id }; bump(ja); bump(jb);
+    jq.forEach(function (q) {
+      var way = d.cash && q.pay === 'bank' && !(q.pays || []).some(function (p) { return p.amount > 0; }) ? finSetPay(q, 'cash') : '';
+      finVSet(db, q); touched(q, 'Moved to another payment voucher', 'nr ' + ja.no + ' to nr ' + jb.no + (way ? ', ' + way : '') + ': ' + jn);
+    });
+    audit('Payment voucher added to another', 'nr ' + ja.no + ' to nr ' + jb.no + ', K' + jb.total + ': ' + jn);
     return { ok: true };
   }
   if (t === 'voucher_cancel') {
@@ -1558,6 +1641,33 @@ function finApply(db, u, op, nowIso, store, info) {
     touched(r, all ? 'Paid' : close ? 'Closed, not all paid' : 'Part paid', 'K' + pa + ' of K' + r.amount + ' ' + r.pay + (pto ? ', given to ' + pto : ''));
     return { ok: true };
   }
+  /* beta 1.46 (Mauro, 22/12): the bank had a problem and the money was taken in cash (or the other way), after the approval. Only who follows the
+     request, with the reason. What was already proved stays as it is */
+  if (t === 'pay_way') {
+    var kw1 = finKeeper(db.users, r), wn = finText(d.note, 200);
+    if (!u.admin && !(kw1 && kw1.id === u.id)) return fail('role');
+    if (r.status !== 'Approved' && r.status !== 'Paid') return fail('status');
+    if ((d.pay !== 'bank' && d.pay !== 'cash') || d.pay === r.pay) return fail('fields');
+    if (!wn) return fail('reason');
+    var wvs = finVParts(db, r.id).map(function (x) { return x.v; }), wps = (r.pays || []).filter(function (x) { return x.amount > 0; });
+    if (wvs.some(function (v) { return !!v.dossier; })) return fail('stored');
+    if (r.receipt) return fail('receipt_in');
+    if (wps.some(function (x) { return !!x.photo; })) return fail('proof_in');
+    if (d.pay === 'bank' && wvs.some(function (v) { return !!v.withdraw; })) return fail('withdrawn');
+    wps.forEach(function (x) { x.pay = d.pay; });
+    touched(r, 'Paid by changed', finSetPay(r, d.pay) + ': ' + wn);
+    return { ok: true };
+  }
+  /* the proof of a transfer already written: added after, or changed, until the voucher is stored */
+  if (t === 'pay_proof') {
+    var kp = finKeeper(db.users, r), pp = (r.pays || [])[Number(d.i)];
+    if (!finTransfers(db, u) && !(kp && kp.id === u.id)) return fail('role');
+    if (!pp || !(pp.amount > 0) || (pp.pay || r.pay) !== 'bank') return fail('id');
+    if (finVParts(db, r.id).some(function (x) { return !!x.v.dossier && (!pp.v || pp.v === x.v.id); })) return fail('stored');
+    var pf = saveFile(d.photo, 'transfer-' + r.id + '-' + (Number(d.i) + 1)); if (!pf) return fail('photo');
+    touched(r, pp.photo ? 'Proof of transfer changed' : 'Proof of transfer added', ''); pp.photo = pf;
+    return { ok: true };
+  }
   /* takes back the last payment, or opens again a request that was closed */
   if (t === 'unpay') {
     if ((u.role !== 'accountant' || !finPays(u)) && !finTransfers(db, u)) return fail('role');
@@ -1586,7 +1696,7 @@ function finApply(db, u, op, nowIso, store, info) {
   /* the Accountant ticks what is there to file with the printed request: the bank statement, the receipt */
   if (t === 'filed') {
     if (d.what !== 'stmt' && d.what !== 'receipt') return fail('fields');
-    if (d.what === 'receipt' ? !finRcpt(u) : u.role !== 'accountant') return fail('role');
+    if (d.what === 'receipt' ? !finRcptOf(db.users, u, r) : u.role !== 'accountant') return fail('role');
     if (r.status !== 'Paid') return fail('status');
     var fk = d.what, on = !!d.on, nit = (r.items || []).length;
     /* beta 1.34 (Chiwele, 17/12): the receipt of one item; the request has its receipt when every item has one */
@@ -1621,7 +1731,7 @@ function finApply(db, u, op, nowIso, store, info) {
     if (u.role !== 'accountant' && r.by !== u.id && r.behalfId !== u.id && !finHasSection(u, r.section)) return fail('role');
     if (!(finPaid(r) > 0) || r.receipt) return fail('status');
     if (d.on === false) { delete r.brought; touched(r, 'Receipt not brought', ''); return { ok: true }; }
-    r.brought = { by: u.name, at: nowIso }; touched(r, 'Receipt brought to Elisabeth', '');
+    r.brought = { by: u.name, at: nowIso }; touched(r, 'Receipt brought to ' + finPlainName((finKeeper(db.users, r) || { name: 'Elisabeth' }).name), '');
     return { ok: true };
   }
   if (t === 'quote_add') {
@@ -1641,7 +1751,13 @@ function finApply(db, u, op, nowIso, store, info) {
 var FIN_SESS_DAYS = 30;
 function finGoogle(store) { var g = store && store.gauth ? store.gauth() : null; return g && g.client ? g : null; }
 function finMail(e) { e = String(e || '').trim().toLowerCase(); return /^[^\s@|]+@[^\s@|]+\.[^\s@|]+$/.test(e) && e.length <= 120 ? e : ''; }
-function finByMail(db, em) { var o = []; for (var i = 0; i < db.users.length; i++) { var x = db.users[i]; if (x.active !== false && !x.deleted && em && finMail(x.email) === em) o.push(x); } return o; }
+/* beta 1.46 (Mauro, 23/12): a person can have more than one Google address (the Gmail and the one of cicetekelo.org), written with a comma between them.
+   Every one opens the same person. null when one of them is not an address, or they are more than 5 */
+function finMails(e) {
+  var o = [], bad = false; String(e || '').split(/[\s,;]+/).forEach(function (x) { if (!x) return; var m = finMail(x); if (!m) bad = true; else if (o.indexOf(m) < 0) o.push(m); });
+  return bad || o.length > 5 ? null : o;
+}
+function finByMail(db, em) { var o = []; for (var i = 0; i < db.users.length; i++) { var x = db.users[i]; if (x.active !== false && !x.deleted && em && (finMails(x.email) || []).indexOf(em) >= 0) o.push(x); } return o; }
 function finGSignin(db, req, store, g, now) {
   if (!g) return { ok: false, error: 'action' };
   var t = store.googleCheck(String(req.idToken || '').slice(0, 4000));
@@ -1804,4 +1920,4 @@ function finHandle(req, store) {
   return out;
 }
 
-if (typeof module !== 'undefined') module.exports = { finCodeMove: finCodeMove, finCodeStr: finCodeStr, finSetPay: finSetPay, finIsRev: finIsRev, finIsFin: finIsFin, finIsEduRev: finIsEduRev, finRevChoices: finRevChoices, finRevStage: finRevStage, finCanDecide: finCanDecide, finReqShare: finReqShare, finAcctSee: finAcctSee, finAddLine: finAddLine, finAcctsLoad: finAcctsLoad, FIN_ACCTS: FIN_ACCTS, finStmt: finStmt, finYear: finYear, finBudgetOk: finBudgetOk, FIN_COM_CODES: FIN_COM_CODES, FIN_FIX_DAY: FIN_FIX_DAY, finFixDay: finFixDay, FIN_FIXED: FIN_FIXED, finFixDue: finFixDue, finFixPaid: finFixPaid, finFixLeft: finFixLeft, finAside: finAside, finSalReqs: finSalReqs, finAnyTick: finAnyTick, finBankGo: finBankGo, finTransfers: finTransfers, finByTransfer: finByTransfer, finVParts: finVParts, finFull: finFull, finVRest: finVRest, finVLast: finVLast, finGivenOn: finGivenOn, finPays: finPays, finAvail: finAvail, finMissing: finMissing, finRcpt: finRcpt, FIN_ACCTS: FIN_ACCTS, finAcct: finAcct, finIsAcct: finIsAcct, finOldDept: finOldDept, finAssigned: finAssigned, FIN_NATURES: FIN_NATURES, finWhere: finWhere, finForUser: finForUser, finPrivate: finPrivate, FIN_PRIVATE_STEPS: FIN_PRIVATE_STEPS, FIN_LATE_DAYS: FIN_LATE_DAYS, finRoute: finRoute, FIN_EDU: FIN_EDU, finEdu: finEdu, finFinal: finFinal, finCanRev: finCanRev, finRecItems: finRecItems, finPubSettings: finPubSettings, finPlanned: finPlanned, finPart: finPart, finRevParts: finRevParts, finReviews: finReviews, finPaid: finPaid, finHandle: finHandle, finApply: finApply, finNewDb: finNewDb, finWorkDays: finWorkDays, finAskBy: finAskBy, finWeekKey: finWeekKey, finToday: finToday, finAddDays: finAddDays, finAddMonth: finAddMonth };
+if (typeof module !== 'undefined') module.exports = { finCodeMove: finCodeMove, finCodeStr: finCodeStr, finSetPay: finSetPay, finIsRev: finIsRev, finIsFin: finIsFin, finIsEduRev: finIsEduRev, finRevChoices: finRevChoices, finRevStage: finRevStage, finCanDecide: finCanDecide, finReqShare: finReqShare, finPayShare: finPayShare, finOwedOn: finOwedOn, finAcctSee: finAcctSee, finAddLine: finAddLine, finAcctsLoad: finAcctsLoad, FIN_ACCTS: FIN_ACCTS, finStmt: finStmt, finYear: finYear, finBudgetOk: finBudgetOk, FIN_COM_CODES: FIN_COM_CODES, FIN_FIX_DAY: FIN_FIX_DAY, finFixDay: finFixDay, FIN_FIXED: FIN_FIXED, finFixDue: finFixDue, finFixPaid: finFixPaid, finFixLeft: finFixLeft, finAside: finAside, finSalReqs: finSalReqs, finAnyTick: finAnyTick, finBankGo: finBankGo, finTransfers: finTransfers, finByTransfer: finByTransfer, finPlainName: finPlainName, finMails: finMails, finIsKeeper: finIsKeeper, finKeeper: finKeeper, finVKeeper: finVKeeper, finRcptOf: finRcptOf, finCloses: finCloses, finNeedsRcpt: finNeedsRcpt, finLineLack: finLineLack, finVCash: finVCash, FIN_ANSWERED: FIN_ANSWERED, finVParts: finVParts, finFull: finFull, finVRest: finVRest, finVLast: finVLast, finGivenOn: finGivenOn, finPays: finPays, finAvail: finAvail, finMissing: finMissing, finRcpt: finRcpt, FIN_ACCTS: FIN_ACCTS, finAcct: finAcct, finIsAcct: finIsAcct, finOldDept: finOldDept, finAssigned: finAssigned, FIN_NATURES: FIN_NATURES, finWhere: finWhere, finForUser: finForUser, finPrivate: finPrivate, FIN_PRIVATE_STEPS: FIN_PRIVATE_STEPS, FIN_LATE_DAYS: FIN_LATE_DAYS, finRoute: finRoute, FIN_EDU: FIN_EDU, finEdu: finEdu, finFinal: finFinal, finCanRev: finCanRev, finRecItems: finRecItems, finPubSettings: finPubSettings, finPlanned: finPlanned, finPart: finPart, finRevParts: finRevParts, finReviews: finReviews, finPaid: finPaid, finHandle: finHandle, finApply: finApply, finNewDb: finNewDb, finWorkDays: finWorkDays, finAskBy: finAskBy, finWeekKey: finWeekKey, finToday: finToday, finAddDays: finAddDays, finAddMonth: finAddMonth };
