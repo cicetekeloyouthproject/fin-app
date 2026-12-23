@@ -593,7 +593,8 @@ var FIN_ANSWERED = [
   ['answered in beta 1.46', '', 'Chiwele put the proof of payments', '2026-12-22T11:00:00.000Z', '2026-12-22T14:00:00.000Z'],
   ['answered in beta 1.46', '', 'Here add \'item\' as a unit choice', '2026-12-22T11:00:00.000Z', '2026-12-22T14:00:00.000Z'],
   ['answered in beta 1.46', '', 'here it should be automatically \'myself\'', '2026-12-22T11:00:00.000Z', '2026-12-22T14:00:00.000Z'],
-  ['answered in beta 1.46', '', 'I don\'t like that these sub categories', '2026-12-22T11:00:00.000Z', '2026-12-22T14:00:00.000Z']
+  ['answered in beta 1.46', '', 'I don\'t like that these sub categories', '2026-12-22T11:00:00.000Z', '2026-12-22T14:00:00.000Z'],
+  ['answered in beta 1.46.1', '', 'When I click on the review with the director', '2026-12-22T14:00:00.000Z', '2026-12-22T22:00:00.000Z']
 ];
 function finAnswer(db, nowIso) {
   var out = [], cs = db.comments || [], i, j;

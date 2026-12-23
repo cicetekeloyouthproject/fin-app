@@ -236,7 +236,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.46';
+var FIN_VERSION = 'beta 1.46.1';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -5495,7 +5495,11 @@ var H = {
   emgNew: function () { S.ui.form = { emg: true, prio: 'P1' }; S.ui.err = ''; go('new'); },
   decPrio: function (el) { var x = S.ui.modal, res = act('req_prio', { id: x.id, prio: el.dataset.id }); S.ui.merr = res.ok ? '' : errText(res.error); render(); },
   decClear: function () { ['qDept', 'qLine', 'qPrio', 'qNat', 'qAdv'].forEach(function (k) { delete S.ui.form[k]; }); render(); },
-  mineStepGo: function (el) { S.ui.form.mWhere = el.dataset.id; go('mine'); },
+  mineStepGo: function (el) {
+    var id = el.dataset.id, L = (S.ui.tab === 'mine' ? myAll() : myReqs()).filter(function (r) { return 's' + mineStep(r)[0] === id; });
+    if (L.length === 1) return H.openReq({ dataset: { id: L[0].id } });
+    var f = S.ui.form; f.mWhere = id; f.mDept = ''; f.mMonth = ''; if (S.ui.tab !== 'mine') go('mine'); H.mineWhere({ dataset: { id: id } });
+  },
   mineWhere: function (el) { S.ui.form.mWhere = el.dataset.id; S.ui.keepScroll = true; render(); var t = document.getElementById('mine-showing') || document.getElementById('mine-list') || document.getElementById('mine-empty'); if (t) { var y = t.getBoundingClientRect().top + window.scrollY - 72; window.scrollTo(0, y > 0 ? y : 0); } },
   decNote: function (el) { var id = S.ui.modal.id; openModal({ type: 'note', id: id, status: el.dataset.id }); },
   pickOpen: function () { var sel = S.ui.form.sel || {}, c = {}; Object.keys(sel).forEach(function (k) { c[k] = 1; }); openModal({ type: 'pick' }, { pick: c }); },
