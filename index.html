@@ -236,7 +236,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.46.1';
+var FIN_VERSION = 'beta 1.46.2';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -5741,8 +5741,8 @@ var H = {
     sendDemoComments().then(function (ok) { S.thanks = ok ? 'Comment sent. Thank you.' : (navigator.onLine === false ? 'No internet: ' : 'It could not be sent now: ') + 'the comment is kept on this phone and is sent later.'; render(); });
   },
   invite: function () {
-    var link = staffLink(), msg = 'CYP FIN, to ask for money and to approve payments.\n1. Open this link with internet: ' + link + '\n2. Choose your name.\n3. Write the PIN I give you. You can change it in More.', dmsg = 'CYP FIN, the demo. Nothing here is real.\n1. Open this link with internet: ' + link + '&demo=1\n2. Choose a role. The PIN is 1111.\n3. Tap "Comment" to tell us what is not clear.';
-    openModal({ type: 'text', title: 'Invite the staff', html: '<div class="s m">Send this message. Give each person their own PIN in a separate message.</div><textarea class="cyp-input in" id="inv-text" rows="7" readonly>' + esc(msg) + '</textarea><div class="btns"><button type="button" class="cyp-btn btn" data-a="copyText" data-id="inv-text">Copy</button><a class="cyp-btn btn" href="https://wa.me/?text=' + encodeURIComponent(msg) + '">WhatsApp</a></div>' +
+    var link = staffLink(), g = gOn(), msg = 'CYP FIN, to ask for money.\n\n1. Turn on the internet. Tap this link:\n' + link + '\n\n2. Tap your name.\n\n' + (g ? '3. Tap "Sign in with Google".\n\n4. Tap your Gmail.\n\nIf the app asks for a PIN, write the PIN I gave you. It asks only one time.' : '3. Write the PIN I gave you.') + '\n\nTo keep the app on your phone:\nAndroid: tap the three dots at the top, then "Install app" or "Add to Home screen".\niPhone: open the link in Safari, tap Share, then "Add to Home Screen".\n\nProblem? Write to me here.', dmsg = 'CYP FIN, the demo. Nothing here is real.\n1. Open this link with internet: ' + link + '&demo=1\n2. Tap a name. The PIN is 1111.\n3. Tap "Comment" to tell us what is not clear.';
+    openModal({ type: 'text', title: 'Invite the staff', html: '<div class="s m" id="inv-help">' + (g ? 'Before you send it, write the email of each person in People. If a person has two, write both. A person with no email in People also needs a PIN: send it in a separate message.' : 'Send this message. Give each person their own PIN in a separate message.') + '</div><textarea class="cyp-input in" id="inv-text" rows="22" readonly>' + esc(msg) + '</textarea><div class="btns"><button type="button" class="cyp-btn btn" data-a="copyText" data-id="inv-text">Copy</button><a class="cyp-btn btn" href="https://wa.me/?text=' + encodeURIComponent(msg) + '">WhatsApp</a></div>' +
       '<div class="b">Only to try the app</div><div class="s m">Opens the demo. Same key as the link for the staff.</div><textarea class="cyp-input in" id="inv-demo" rows="5" readonly>' + esc(dmsg) + '</textarea><div class="btns"><button type="button" class="cyp-btn btn" data-a="copyText" data-id="inv-demo">Copy</button><a class="cyp-btn btn" href="https://wa.me/?text=' + encodeURIComponent(dmsg) + '">WhatsApp</a></div>' });
   },
   copyText: function (el) {
