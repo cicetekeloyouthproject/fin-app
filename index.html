@@ -236,7 +236,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.48';
+var FIN_VERSION = 'beta 1.48.1';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -1956,7 +1956,7 @@ function sendState() { var n = myQueue().length; return '<div class="s m" id="se
 var REV_STEPS = ['Reviewed', 'Reviewed by the education office', 'Sent back by the reviewer'];
 function reviewedByMe() {
   var me = S.me.name, out = [];
-  V().requests.forEach(function (r) { var t = r.trail || [], i; for (i = t.length - 1; i >= 0; i--) if (t[i].by === me && REV_STEPS.indexOf(t[i].what) >= 0) { out.push({ r: r, s: t[i] }); return; } });
+  V().requests.forEach(function (r) { var t = r.trail || [], i; for (i = t.length - 1; i >= 0; i--) if ((t[i].by === me || finSameName(V().users, t[i].by, S.me)) && REV_STEPS.indexOf(t[i].what) >= 0) { out.push({ r: r, s: t[i] }); return; } });
   return out.sort(function (a, b) { return String(b.s.at) < String(a.s.at) ? -1 : 1; });
 }
 function revDone() {
@@ -1970,7 +1970,7 @@ function revDone() {
 /* the week of who reviews: what still waits, and what was done since Monday, as one bar */
 function revWeek(list) {
   var wk = finWeekKey(today()), me = S.me.name, got = { rev: {}, back: {}, later: {} };
-  V().requests.forEach(function (r) { (r.trail || []).forEach(function (s) { if (s.by !== me || String(s.at).slice(0, 10) < wk) return; var k = s.what === 'Reviewed' || s.what === 'Reviewed by the education office' ? 'rev' : s.what === 'Sent back by the reviewer' ? 'back' : s.what === 'Postponed by the reviewer' ? 'later' : ''; if (k) got[k][r.id] = 1; }); });
+  V().requests.forEach(function (r) { (r.trail || []).forEach(function (s) { if (String(s.at).slice(0, 10) < wk || (s.by !== me && !finSameName(V().users, s.by, S.me))) return; var k = s.what === 'Reviewed' || s.what === 'Reviewed by the education office' ? 'rev' : s.what === 'Sent back by the reviewer' ? 'back' : s.what === 'Postponed by the reviewer' ? 'later' : ''; if (k) got[k][r.id] = 1; }); });
   var n = [list.length, Object.keys(got.rev).length, Object.keys(got.back).length, Object.keys(got.later).length], all = n[0] + n[1] + n[2] + n[3];
   var seg = function (v, cl) { return v ? '<span class="' + cl + '" style="width:' + (v * 100 / all).toFixed(1) + '%"></span>' : ''; };
   var key = function (cl, label, v) { return '<div><i class="' + cl + '"></i><span>' + label + '</span><b class="num">' + v + '</b></div>'; };
@@ -2839,7 +2839,7 @@ function sigTrim(c) {
   var w = x1 - x0 + 1, hh = y1 - y0 + 1, k = Math.min(1, 300 / w, 100 / hh), o = document.createElement('canvas'); o.width = Math.max(1, Math.round(w * k)); o.height = Math.max(1, Math.round(hh * k));
   o.getContext('2d').drawImage(c, x0, y0, w, hh, 0, 0, o.width, o.height); return o.toDataURL('image/png');
 }
-function sigOf(name) { var u = name ? V().users.filter(function (x) { return x.name === name && !x.deleted; })[0] : null; return u && /^data:image\/png;base64,/.test(u.sig || '') ? u.sig : ''; }
+function sigOf(name) { var us = V().users, u = name ? us.filter(function (x) { return x.name === name && !x.deleted; })[0] || us.filter(function (x) { return x.active !== false && !x.deleted && finSameName(us, name, x); })[0] : null; return u && /^data:image\/png;base64,/.test(u.sig || '') ? u.sig : ''; }
 function sigImg(name) { var s = sigOf(name); return s ? '<img class="fin-sig fin-sig--v" src="' + esc(s) + '" alt="Signature of ' + esc(name) + '">' : ''; }
 /* all the requests of a commercial department; when they are mixed, the bank account decides */
 function vIsCom(v) {
