@@ -210,7 +210,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 .fin-fc .fin-linkbtn,.fin-me-t .fin-linkbtn{min-height:44px;text-align:left;align-self:flex-start}.fin-frc{margin:0;width:100%}.fin-me-t .fin-linkbtn{white-space:nowrap}#co-who .cyp-field+.cyp-field,#co-who .field+.field{margin-top:var(--space-3)}
 @media (min-width:900px){#me-strip{grid-template-columns:repeat(4,1fr)}}
 @media (max-width:479.98px){.fin-fc .btns,#me-acts{flex-direction:column}.fin-fc .btns>*,#me-acts>*{width:100%;flex:none}}
-.fin-pack li{flex-wrap:wrap}.fin-pack li>span{flex:1 1 160px}.fin-pack li:not(.ok) svg{color:var(--danger)}
+.fin-docs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--space-3);margin:var(--space-3) 0;width:100%;min-width:0}.fin-doc{display:flex;flex-direction:column;align-items:stretch;gap:var(--space-1);min-width:0;margin:0;padding:var(--space-2);border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface);color:inherit;font:inherit;text-align:center;cursor:zoom-in}.fin-doc:focus-visible{outline:3px solid var(--focus);outline-offset:2px}.fin-doc__p{position:relative;display:flex;align-items:center;justify-content:center;min-height:180px;background:var(--surface-soft)}.fin-doc__p img{display:block;width:auto;height:auto;max-width:100%;max-height:70vh;object-fit:contain}.fin-doc__w{padding:var(--space-3);font-size:.875rem}.fin-doc__n{position:absolute;right:0;bottom:0;padding:2px var(--space-2);background:var(--ink);color:var(--on-dark);font-size:.75rem}.fin-doc__t{font-size:.875rem;font-weight:700}.fin-docs--m{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.fin-docs--m .fin-doc__p{min-height:0;height:220px}.fin-docs--m .fin-doc__p img{max-height:220px}@media (min-width:900px){.fin-docs--m{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}.fin-docs--m .fin-doc__p{height:290px}.fin-docs--m .fin-doc__p img{max-height:290px}}@media (max-width:899px){.cyp-sheet__body .fin-docs:not(.fin-docs--m) .fin-doc__p img{max-height:50vh}}.fin-docs--s{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-2) 0 0}.fin-docs--s .fin-doc{width:92px;padding:var(--space-1)}.fin-docs--s .fin-doc__p{min-height:0;height:84px}.fin-docs--s .fin-doc__p img{max-height:84px}.fin-docs--s .fin-doc__w{padding:2px;font-size:.75rem}.fin-docs--s .fin-doc__t{font-size:.75rem;font-weight:400}@media (max-width:899px){.viewer .vbar{flex-wrap:wrap}.viewer .vbar #fv-pdf{flex:1 1 100%}}.viewer img.fin-vpage{margin:0 auto var(--space-3);background:var(--surface)}.fin-vmore{padding:var(--space-4);color:var(--on-dark);text-align:center}.fin-dos .fin-docs{flex:1 1 100%}.fin-pack li{flex-wrap:wrap}.fin-pack li>span{flex:1 1 160px}.fin-pack li:not(.ok) svg{color:var(--danger)}
 .fin-mk{display:flex;gap:6px;align-items:flex-start;font:var(--type-small) var(--font-text)}.fin-mk svg{width:16px;height:16px;flex:none;margin-top:1px}.fin-mk.ok svg{color:var(--ok)}.fin-mk.no{color:var(--danger);font-weight:700}
 @media (max-width:699.98px){.fin-me-t thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.fin-me-t,.fin-me-t tbody,.fin-me-t tr,.fin-me-t th,.fin-me-t td{display:block;width:100%}.fin-me-t tr{border-bottom:2px solid var(--line);padding:var(--space-2) 0}.fin-me-t th,.fin-me-t td{border:0}.fin-me-t td::before{content:attr(data-l);display:block;font:var(--type-caption) var(--font-text);color:var(--ink-muted)}}
 .viewer .vscroll.fit{display:flex;align-items:center;justify-content:center;overflow:hidden}.viewer .vscroll.fit img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.fin-vpdf{flex:1;width:100%;border:0;background:var(--surface)}.fin-vwait{flex:1;display:flex;align-items:center;justify-content:center;padding:var(--space-4);color:var(--on-dark);text-align:center}
@@ -236,7 +236,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.49';
+var FIN_VERSION = 'beta 1.49.1';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -594,7 +594,7 @@ function remember() {
 }
 function signOut(msg) {
   KV.set('gsess', null); S.asId = null; S.real = null;
-  S.me = null; S.cred = ''; S.cache = null; fresh();
+  S.me = null; S.cred = ''; S.cache = null; fresh(); docDrop(true);
   try { sessionStorage.removeItem('fin-session'); } catch (e) {}
   S.ui = { screen: 'login', tab: '', form: {}, modal: null, m: {}, month: '', pick: null, err: '', msg: msg || '', loginAll: true };
   render();
@@ -1756,7 +1756,7 @@ function scrNew() {
   h += '<fieldset class="cyp-choice field" id="rq-pay"><legend>Pay by</legend><div class="cyp-choice__row">' + [['bank', 'Bank or mobile money'], ['cash', 'Cash']].map(function (p) { return '<label><input type="radio" name="rq-pay-r" data-a="setPay" data-id="' + p[0] + '"' + (f.pay === p[0] ? ' checked' : '') + '><span>' + p[1] + '</span></label>'; }).join('') + '</div></fieldset>';
   h += '<div class="s m" id="rq-paydays">Bank transfers are made on Monday and Friday. Cash is given out on Monday.</div>';
   if (f.needed) h += '<div class="s b" id="rq-payday" role="status">' + esc(payDayText({ needed: f.needed, pay: f.pay })) + '</div>';
-  h += field('Upload supporting document: invoice, quotation, monthly plan', 'rq-photo', '<input class="cyp-input in" id="rq-photo" type="file" accept="image/*,application/pdf" data-photo="form">', 'A photo or a PDF.') + (f.photo ? '<div class="good s" role="status">' + (f.photo.mime === 'application/pdf' ? 'Document added.' : 'Photo added.') + '</div>' : '');
+  h += field('Upload supporting document: invoice, quotation, monthly plan', 'rq-photo', '<input class="cyp-input in" id="rq-photo" type="file" accept="image/*,application/pdf" data-photo="form">', 'A photo or a PDF.') + (f.photo ? '<div class="good s" role="status">' + (f.photo.mime === 'application/pdf' ? 'Document added.' : 'Photo added.') + '</div>' + docNew(f.photo, 'Supporting document') : '');
   if (f.emg) h += field('Why is it an emergency?', 'rq-why', input('rq-why', 'why', f.why));
   h += revPickHtml(f);
   h += '<div id="noticebox">' + noticeBox() + '</div>';
@@ -2035,10 +2035,11 @@ function scrCheck(r) {
   var d = r.rvDraft || {}, its = d.items && d.items.length === r.items.length ? d.items : null, lines = d.lines || [], e = r.rev1, rec = its ? r2(its.reduce(function (n, x) { return n + x.amount; }, 0)) : r.amount;
   var h = '<main><div class="row" style="align-items:center"><h1>Check ' + reqNo(r) + '</h1><button type="button" class="cyp-btn btn" data-a="revClose">Back</button></div>';
   h += '<div class="s" id="ck-path">' + esc(byOf(r)) + ' asked › ' + esc(e.by) + ' reviewed › <b>you check the money</b> › the Director decides</div>';
+  var ckd = docs([[r.quoteFile, 'Supporting document']]);
   h += '<section class="cyp-card card" id="ck-req"><div class="row"><h2 class="heading-3">' + esc(r.what) + '</h2><span class="b num">' + money(rec) + '</span></div><div class="s m">' + esc(secName(r.section)) + ' · needed ' + day(r.needed) + ' · ' + payText(r) + (Math.abs(rec - r.amount) > 0.004 ? ' · asked ' + money(r.amount) : '') + '</div>' +
     '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="ck-items"><thead><tr><th scope="col">Item</th><th scope="col">Budget line</th><th scope="col" class="num">Amount</th></tr></thead><tbody>' +
     r.items.map(function (it, i) { var ln = lines[i] || it.line || '', a = its ? its[i].amount : it.amount; return '<tr><td>' + esc(it.what) + (its ? ', ' + kw(its[i].qty) + ' at ' + kw(its[i].price) : it.qty ? ', ' + kw(it.qty) + ' at ' + kw(it.price) : '') + '</td><td class="s">' + (ln === 'none' ? 'Not in the budget' : esc(LINE[ln] ? ln + ' ' + LINE[ln].name : ln)) + '</td><td class="num">' + kw(a) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-    '<div class="btns">' + (r.quoteFile ? '<button type="button" class="cyp-btn btn" data-a="openReq" data-id="' + esc(r.id) + '">See the supporting document</button>' : '') + '<button type="button" class="cyp-btn btn" data-a="rvHist" data-id="' + esc(r.id) + '">History of the request</button></div></section>';
+    ckd + '<div class="btns"><button type="button" class="cyp-btn btn" data-a="rvHist" data-id="' + esc(r.id) + '">History of the request</button></div></section>';
   h += '<section class="cyp-card card" id="ck-rev"><h2 class="heading-3">Review of ' + esc(e.by) + ', ' + when(e.at) + '</h2><table class="cyp-table fin-reqs fin-kv"><tbody>' + kvT('Priority', esc(r.prio || '–')) + kvT('Nature', esc(e.nature === 'Normal' ? 'Routine' : e.nature || 'Routine')) + kvT('Advice', e.recommend === 'no' ? '<b class="cyp-text-danger">Do not approve</b>' : 'Approve') + (e.just ? kvT('Why', esc(e.just)) : '') + (e.note ? kvT('Note', esc(e.note)) : '') + '</tbody></table></section>';
   if (r.noteBy === 'director' && r.note) h += '<div class="cyp-banner cyp-banner--warn box" id="ck-dir" role="status">' + di('triangle-alert') + '<div>The Director sent it back: ' + esc(r.note) + '</div></div>';
   h += '<section class="cyp-card card" id="ck-money"><h2 class="heading-3">The money</h2>' + balInfo(r.section) + rateField(r, S.ui.form) + '</section>';
@@ -2086,7 +2087,8 @@ function scrReview() {
   h += '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="rv-oitems"><thead><tr><th scope="col">Item</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Unit cost</th><th scope="col" class="num">Amount</th></tr></thead><tbody>' +
     r.items.map(function (it) { return '<tr><td>' + esc(it.what) + '</td><td class="num">' + kw(it.qty) + (it.unit && it.unit !== 'pieces' ? ' ' + esc(it.unit) : '') + '</td><td class="num">' + kw(it.price) + '</td><td class="num">' + kw(it.amount) + '</td></tr>'; }).join('') +
     '</tbody><tfoot><tr><th scope="row" colspan="3">Total asked</th><td class="num">' + kw(r.amount) + '</td></tr></tfoot></table></div>';
-  h += '<div class="btns">' + (n > 1 && !r.month ? '<button type="button" class="cyp-btn btn" id="rv-split" data-a="splitOpen">Move items to their own request</button>' : '') + quoteTag(r) + (r.quoteFile ? '<button type="button" class="cyp-btn btn" data-a="openReq" data-id="' + esc(r.id) + '">See the supporting document</button>' : '') + '<button type="button" class="cyp-btn btn" id="rv-histbtn" data-a="rvHist" data-id="' + esc(r.id) + '">History of the request' + ((r.trail || []).length || (r.versions || []).length ? ' (' + ((r.trail || []).length + (r.versions || []).length) + ')' : '') + '</button></div></section>';
+  h += docs([[r.quoteFile, 'Supporting document']]);
+  h += '<div class="btns">' + (n > 1 && !r.month ? '<button type="button" class="cyp-btn btn" id="rv-split" data-a="splitOpen">Move items to their own request</button>' : '') + (r.quoteFile ? '' : quoteTag(r)) + '<button type="button" class="cyp-btn btn" id="rv-histbtn" data-a="rvHist" data-id="' + esc(r.id) + '">History of the request' + ((r.trail || []).length || (r.versions || []).length ? ' (' + ((r.trail || []).length + (r.versions || []).length) + ')' : '') + '</button></div></section>';
   /* 2. the budget line of each item, and the money around it */
   h += '<section class="cyp-card card fin-zone" id="rv-z2"><h2 class="heading-3">2. Budget line</h2>';
   r.items.forEach(function (it, i) {
@@ -2826,8 +2828,8 @@ function vePanel(v) {
   var step = function (id, n, title, body, act) { return '<div class="fin-vstep" id="' + id + '"><div class="fin-vstep__n' + (body.done ? ' ok' : '') + '" aria-hidden="true">' + (body.done ? di('check') : n) + '</div><div class="fin-vstep__b"><div class="b">' + title + '</div>' + body.h + (act || '') + '</div></div>'; };
   var h = '<section class="cyp-card card" id="ve-steps"><h2 class="heading-3">After the voucher</h2>';
   var nb = needsBank(v), n0 = nb ? 1 : 0, who = vKeeper(v) ? finPlainName(vKeeper(v).name) : 'Elisabeth';
-  if (nb) h += step('ve-wd', 1, 'Cash from the bank', { done: !!w, h: w ? '<div class="s">' + money(w.amount) + ' taken out by ' + esc(w.by) + ', ' + d3(w.date) + (w.note ? ' · ' + esc(w.note) : '') + (w.photo ? '' : ' · no photo of the bank paper') + '</div>' : '<div class="s m">Written by who goes to the bank when the money is taken out.</div>' },
-    canW && !v.dossier ? '<button type="button" class="cyp-btn btn fin-wauto" id="ve-wd-btn" data-a="vWd" data-id="' + esc(v.id) + '">' + (w ? 'Change' : 'Write the money taken out') + '</button>' : w && w.photo ? '<button type="button" class="cyp-btn btn fin-wauto" data-a="vWd" data-id="' + esc(v.id) + '">See the bank paper</button>' : '');
+  if (nb) h += step('ve-wd', 1, 'Cash from the bank', { done: !!w, h: w ? '<div class="s">' + money(w.amount) + ' taken out by ' + esc(w.by) + ', ' + d3(w.date) + (w.note ? ' · ' + esc(w.note) : '') + (w.photo ? '' : ' · no photo of the bank paper') + '</div>' + docs([[w.photo, 'Bank paper']], 'm') : '<div class="s m">Written by who goes to the bank when the money is taken out.</div>' },
+    canW && !v.dossier ? '<button type="button" class="cyp-btn btn fin-wauto" id="ve-wd-btn" data-a="vWd" data-id="' + esc(v.id) + '">' + (w ? 'Change' : 'Write the money taken out') + '</button>' : '');
   h += step('ve-given', n0 + 1, nb ? 'Given out' : 'Transfers', { done: reqs.length > 0 && given.length === reqs.length, h: '<ul class="fin-vgiven">' + reqs.map(function (q) { var ps = q.pays || []; return '<li><span>' + esc(q.no) + ' ' + esc(q.what) + '</span>' + ((byTrf(q) ? iTrf() : canP && vOut(v)) && vLeftOn(q, v) > 0.005 ? '<button type="button" class="cyp-btn btn fin-wauto" id="ve-give-' + esc(q.id) + '" data-a="paid" data-id="' + esc(q.id) + '" data-v="' + esc(v.id) + '">' + (ps.length ? 'Mark the rest as given' : 'Mark as given') + '</button>' : '') + '<span class="s m">' + (ps.length ? ps.map(function (x) { return (x.to ? 'to ' + esc(x.to) + ', ' : 'receiver not written, ') + d3(x.date) + (x.items ? ' (' + payItemsText(q, x) + ')' : ''); }).join('; ') : q.status === 'Paid' ? 'paid ' + d3(paidDay(q)) + ', receiver not written' : 'not given out yet') + '</span></li>'; }).join('') + '</ul><div class="s m">' + (canP ? 'Mark each line as given, with who received the money and when.' : 'The reviewer marks each line as given, with who received the money and when.') + '</div>' });
   var needR = reqs.filter(function (q) { return q.receipt || rcNeeds(q); });
   if (needR.length) h += step('ve-rcpt', n0 + 2, 'Receipts', { done: inR.length === needR.length, h: '<div class="s">' + inR.length + ' of ' + needR.length + ' in' + (canD ? '. Tick each receipt when it arrives.' : '. ' + esc(who) + ' ticks them.') + '</div>' });
@@ -2945,7 +2947,6 @@ function itemQty(it) { return it.qty ? kw(it.qty) + ' ' + (it.unit ? esc(it.unit
 function rcItemOn(r, i) { return !!r.receipt || !!(r.rcItems && r.rcItems[i]); }
 function rcFiles(r) { return r.rcpts && r.rcpts.length ? r.rcpts : r.rcptFile ? [{ file: r.rcptFile, at: r.rcptAt, by: r.rcptBy }] : []; }
 function rcSentFor(r, i) { return rcFiles(r).some(function (x) { return !x.items || x.items.indexOf(i) >= 0; }); }
-function rcFileBtns(r) { var F = rcFiles(r); return F.map(function (x, j) { return '<button type="button" class="cyp-btn btn fin-wauto" data-a="seeFile" data-id="' + esc(x.file) + '">' + di('camera') + (F.length > 1 ? 'Receipt ' + (j + 1) : 'Sent') + '</button>'; }).join(' '); }
 function itemTo(r, i, vid) { var t = ''; (r.pays || []).forEach(function (p) { if (vid && p.v && p.v !== vid) return; var x = (p.items || []).filter(function (y) { return y.i === i; })[0]; t = x ? x.to : p.to || t; }); return t; }
 function payItemsText(r, p) { return (p.items || []).map(function (x) { var it = (r.items || [])[x.i]; return esc(it ? it.what || 'Item ' + (x.i + 1) : 'Item ' + (x.i + 1)) + ' to ' + esc(x.to); }).join('; '); }
 function scrMyRc() {
@@ -2962,7 +2963,7 @@ function scrMyRc() {
         (F.length ? '<span class="cyp-tag cyp-tag--ok">' + di('circle-check') + (F.length > 1 ? F.length + ' receipts sent' : 'Sent ' + day(finToday(F[0].at))) + '</span>' : '') +
         (r.brought ? '<span class="cyp-tag cyp-tag--ok" id="mr-br-' + esc(r.id) + '">' + di('receipt') + 'Brought ' + day(finToday(r.brought.at)) + '</span>' : '') + '</div>' +
       (N.length ? '<ul class="fin-mrits" id="mr-its-' + esc(r.id) + '">' + N.map(function (it) { var on = rcItemOn(r, it.i), sent = rcSentFor(r, it.i); return '<li class="' + (on ? 'ok' : sent ? 'sent' : '') + '"><span>' + esc(it.what) + (it.qty ? ', ' + itemQty(it) : '') + '</span><span class="s">' + (on ? 'Ticked by ' + esc(rcWho(r)) : sent ? 'Sent' : 'Missing') + '</span></li>'; }).join('') + '</ul>' : '') +
-      (F.length ? '<div class="btns">' + F.map(function (x, j) { return '<button type="button" class="cyp-btn btn fin-wauto" data-a="seeFile" data-id="' + esc(x.file) + '">' + (F.length > 1 ? 'See receipt ' + (j + 1) : 'See what you sent') + '</button>'; }).join('') + '</div>' : '') +
+      rcDocs(r, 'm') +
       (N.length ? '<fieldset class="fin-mrpick"><legend class="s b">This receipt is for</legend><div class="cyp-checklist checks">' + N.map(function (it) { return '<label><input type="checkbox" id="mr-it-' + esc(r.id) + '-' + it.i + '" data-a="mrIt" data-id="' + esc(r.id) + '" data-k="' + it.i + '"' + (pick.indexOf(it.i) >= 0 ? ' checked' : '') + '>' + esc(it.what) + '</label>'; }).join('') + '</div><div class="s m">Tick nothing when it is for all the items.</div></fieldset>' : '') +
       '<div class="cyp-field field"><label for="mr-file-' + esc(r.id) + '">' + (F.length ? 'Add another receipt: photo or PDF' : cash ? 'Add a photo of the receipt' : 'Add the receipt or the invoice of the supplier: photo or PDF') + '</label><input class="cyp-input in" id="mr-file-' + esc(r.id) + '" type="file" accept="image/*,application/pdf" data-photo="myrc" data-id="' + esc(r.id) + '"></div>' +
       (cash ? (r.brought ? '<button type="button" class="cyp-btn btn fin-wauto" id="mr-unbr-' + esc(r.id) + '" data-a="brought" data-id="' + esc(r.id) + '" data-k="off">Not brought yet</button>'
@@ -3569,6 +3570,7 @@ function modal() {
       '<div class="s">Needed on ' + day(r.needed) + ' · ' + plural(r.notice, 'working day', 'working days') + ' notice</div><div class="s">Pay by ' + payText(r) + '</div><div class="s m">Asked ' + day(r.created) + ' by ' + esc(byOf(r)) + (accAsked(r) ? ' (Reviewer, for the section)' : '') + '</div>' + (r.food ? '<div class="s num">' + foodText(r) + '</div>' : '') +
       (r.emergency ? '<div class="s" style="color:var(--warn)">' + esc(r.reason) + ': ' + esc(r.why) + '</div>' : '') + (r.purpose ? '<div class="s" id="md-purpose">Why: ' + esc(r.purpose) + '</div>' : '') + (r.planned ? '<div class="s m">Planned: ' + plannedText(r.planned) + '</div>' : '') + (isRows(r) ? rowsIn(r) : '') + '</div>' + reqBoxes(r);
     if (r.items && r.month) { h += '<div class="cyp-card card">'; r.items.forEach(function (it) { h += '<div class="row"><div>' + esc(LINE[it.line] ? LINE[it.line].name : it.lineName || it.line) + '</div><div class="num">' + money(it.amount) + '</div></div>'; }); h += '</div>'; }
+    h += docs(docsOf(r, finSeesAll(S.me)));
     var hist = planLine(r);
     if (r.asked != null) hist += '<div class="s b num" id="md-appr">Approved ' + money(r.amount) + ' of ' + money(r.asked) + ' asked</div>';
     if (r.selfRev) hist += '<div class="s">Asked by the reviewer: not reviewed by another person.</div>';
@@ -3592,17 +3594,12 @@ function modal() {
     if (r.receiptTick) oh += '<div class="s">Receipt available, ticked by ' + esc(r.receiptBy) + ', ' + when(r.receiptAt) + '</div>';
     }
     h += '<h2 class="heading-3" id="md-hist">History of the request</h2>' + (oh ? '<div class="cyp-card card" id="md-oldhist">' + oh + '</div>' : histHtml(r));
-    var b = '';
-    if (r.quoteFile) b += '<button type="button" class="cyp-btn btn" data-a="seeFile" data-id="' + esc(r.quoteFile) + '">See the quotation</button>';
-    if (r.receiptFile) b += '<button type="button" class="cyp-btn btn" data-a="seeFile" data-id="' + esc(r.receiptFile) + '">See the receipt</button>';
-    if (r.docFile) b += '<button type="button" class="cyp-btn btn" data-a="seeFile" data-id="' + esc(r.docFile) + '">See the document</button>';
-    if (b) h += '<div class="btns">' + b + '</div>';
     if (x.pdf) h += '<a class="cyp-btn btn" id="md-pdf" href="' + x.pdf + '" download="' + esc(reqNo(r)) + '-document.pdf" target="_blank" rel="noopener">' + di('file-text') + 'Open the PDF</a>';
     if (x.img) h += '<img class="photo" alt="Photo" src="' + x.img + '" data-a="viewOpen"><button type="button" class="cyp-btn btn" data-a="viewOpen">Open the photo bigger</button>';
     if (x.wait) h += '<div class="s m">' + esc(x.wait) + '</div>';
     if (!r.quoteFile && (own || acc) && r.status !== 'Cancelled' && r.status !== 'Paid' && r.status !== 'Not approved') h += '<div class="cyp-field field"><label for="md-quote">Add a supporting document: invoice, quotation, monthly plan</label><input class="cyp-input in" id="md-quote" type="file" accept="image/*,application/pdf" data-photo="quote"></div>';
     if (r.status === 'Paid' && acc) h += '<div class="cyp-card card" id="md-file"><div class="b">To file with the printed request</div>' + fileTicks(r, 'md') + '</div>';
-    if (docTodo(r) && (own || acc)) h += '<div class="cyp-card card">' + mField('Amount spent, in Kwacha', 'md-spent', 'spent', 'number', 'min="0" inputmode="decimal"') + '<div class="cyp-field field"><label for="md-rec">Photo of a quotation or supporting document</label><input class="cyp-input in" id="md-rec" type="file" accept="image/*" data-photo="receipt"><span class="cyp-field__help">Not the receipt: the Accountant keeps the receipt with the printed request.</span></div>' + (m.photo ? '<div class="good s">Photo added.</div>' : '') + '<button type="button" class="cyp-btn cyp-btn--primary btn pri" data-a="receipt" data-id="' + esc(r.id) + '">' + (m.photo ? 'Save the document' : 'Save without a photo') + '</button></div>';
+    if (docTodo(r) && (own || acc)) h += '<div class="cyp-card card">' + mField('Amount spent, in Kwacha', 'md-spent', 'spent', 'number', 'min="0" inputmode="decimal"') + '<div class="cyp-field field"><label for="md-rec">Photo of a quotation or supporting document</label><input class="cyp-input in" id="md-rec" type="file" accept="image/*" data-photo="receipt"><span class="cyp-field__help">Not the receipt: the Accountant keeps the receipt with the printed request.</span></div>' + (m.photo ? '<div class="good s">Photo added.</div>' + docNew(m.photo, 'To save') : '') + '<button type="button" class="cyp-btn cyp-btn--primary btn pri" data-a="receipt" data-id="' + esc(r.id) + '">' + (m.photo ? 'Save the document' : 'Save without a photo') + '</button></div>';
     if (r.cur || r.supplier || (isOpenReq(r) && r.needed)) h += '<div class="cyp-card card" id="md-pay">' + (r.cur ? '<div class="s" id="md-cur">' + esc(curText(r)) + '</div>' : '') + (r.supplier ? '<div class="s">Supplier: <b>' + esc(r.supplier) + '</b></div>' : '') + (isOpenReq(r) && r.needed ? '<div class="s">' + esc(payDayText(r)) + '</div>' : '') + '</div>';
     if ((r.status === 'Review' || r.status === 'Waiting' || r.status === 'Next week') && (r.by === S.me.id || r.behalfId === S.me.id)) h += '<button type="button" class="cyp-btn btn" id="md-take" data-a="reqTake" data-id="' + esc(r.id) + '">Take it back to change it</button>';
     if (r.status === 'To revise' && (own || acc)) h += '<button type="button" class="cyp-btn btn" data-a="reviseOpen" data-id="' + esc(r.id) + '">' + (isDraft(r) ? 'Open the draft' : 'Change and send again') + '</button>';
@@ -3637,7 +3634,7 @@ function modal() {
   if (x.type === 'dec') {
     var dr = finFind(V().requests, x.id); if (!dr) { S.ui.modal = null; return ''; }
     var dskip = dr.status === 'Review' && dr.noteBy !== 'director', dcan = (S.me.role === 'director' && (dr.status === 'Waiting' || dr.status === 'Next week' || dskip)) || (S.me.role !== 'director' && (dr.status === 'Waiting' || dr.status === 'Next week') && finCanDecide(S.me, dr)), dw = whereOf(dr);
-    h += '<div class="row"><h1>' + reqNo(dr) + '</h1>' + (S.me.role === 'director' && dr.status === 'Waiting' ? '' : pill(dr)) + '</div><div class="b">' + esc(dr.what) + '</div><div class="big num" id="dc-money">' + money(askedOf(dr)) + ' asked' + (dr.rec != null ? ' · <b>' + money(dr.rec) + ' recommended</b>' : '') + '</div>' +
+    h += '<div class="row"><h1>' + reqNo(dr) + '</h1>' + (S.me.role === 'director' && dr.status === 'Waiting' ? '' : pill(dr)) + '</div><div class="b">' + esc(dr.what) + '</div><div class="big num" id="dc-money">' + money(askedOf(dr)) + ' asked' + (dr.rec != null ? ' · <b>' + money(dr.rec) + ' recommended</b>' : '') + '</div>' + docs(docsOf(dr, finSeesAll(S.me))) +
       (dw.place !== 'done' && !(S.me.role === 'director' && dw.place === 'director') ? '<div class="s' + (dw.late ? ' cyp-text-danger b' : '') + '" id="dc-where">' + esc(whereText(dr, dw)) + ', since ' + day(dw.since) + ' · ' + plural(dw.days, 'day', 'days') + (dw.late ? ' · late' : '') + '</div>' : '') +
       (dr.status === 'To revise' && dr.note ? '<div class="cyp-note cyp-note--warn" id="dc-back" role="status"><b>Sent back by ' + esc(dr.decidedBy || 'the reviewer') + (dr.decidedAt ? ', ' + day(finToday(dr.decidedAt)) : '') + '</b><div>' + esc(dr.note) + '</div></div>' : '') +
       (dskip && dcan ? '<div class="cyp-note cyp-note--warn" id="dc-skip" role="status">Not reviewed yet: deciding now skips the review.</div>' : '') + '<table class="cyp-table" id="dc-kv"><tbody>' +
@@ -3652,7 +3649,7 @@ function modal() {
     if (dcan) h += chooser('dc-prio', 'Priority', 'dc-prio-r', 'decPrio', [['P1', 'P1 essential this week'], ['P2', 'P2 necessary, flexible'], ['P3', 'P3 not urgent']], dr.prio) + (dr.revBy ? '<div class="s m" id="dc-prio-by">Set by ' + esc(dr.revBy) + '</div>' : '');
     if (isRows(dr)) h += rowsHtml(dr);
     if (dr.items && dr.month) h += '<div class="s" id="dc-lines">' + dr.items.map(function (it) { return esc(LINE[it.line] ? LINE[it.line].name : it.lineName || it.line) + ' ' + money(it.amount); }).join(' · ') + '</div>';
-    h += '<h2 class="heading-3">Budget line</h2>' + (reqBoxes(dr) || '<div class="s m">No budget line yet: not reviewed.</div>') + quoteTag(dr) + (dr.quoteFile ? '<button type="button" class="cyp-btn btn" data-a="openReq" data-id="' + esc(dr.id) + '">See the supporting document</button>' : '');
+    h += '<h2 class="heading-3">Budget line</h2>' + (reqBoxes(dr) || '<div class="s m">No budget line yet: not reviewed.</div>') + (dr.quoteFile ? '' : quoteTag(dr));
     var dxl = dr.items || (dr.line === 'none' ? [dr] : []);
     if (finPart(dr.section) === 'S' && dxl.some(function (it) { return it.line === 'none'; })) h += '<h2 class="heading-3" id="dc-acts-title">Activity of the expenses not in the budget</h2><div class="fin-xacts" id="dc-acts">' + dxl.map(function (it, i) { if (it.line !== 'none') return ''; var o = { r: dr, it: it, i: dr.items ? i : -1 }; return '<div class="fin-xacts__row' + (it.act ? '' : ' need') + '"><div><b>' + esc(it.what) + '</b> <span class="num">' + money(it.amount) + '</span></div>' + (dcan || finReviews(S.me, dr.section) || S.me.admin ? actSelect(o) : '<div class="s">' + esc(it.act ? it.act + ' ' + (it.actName || '') : 'No activity yet') + '</div>') + '</div>'; }).join('') + '</div>';
     h += simHead(reqLines(dr).map(function (x) { return x.line; }), 'h2') + simTable(dr, reqLines(dr).map(function (x) { return x.line; }), 'dc-sim');
@@ -3692,7 +3689,7 @@ function modal() {
   if (x.type === 'dep') {
     h += '<h1>Money put in the bank</h1>' + '<div class="cyp-field field"><label for="dp-acct">Account</label><select class="cyp-input in" id="dp-acct" data-m="acct">' + options(FIN_ACCTS.map(function (a) { return [a[0], a[1] + ' (' + a[0] + ')']; }), m.acct || 'SOC') + '</select></div>' +
       mField('Amount put in, in Kwacha', 'dp-amount', 'amount', 'number', 'min="0" inputmode="decimal"') + mField('Date', 'dp-date', 'date', 'date', 'max="' + today() + '"') + mField('Note', 'dp-note', 'note', 'text', 'maxlength="200" placeholder="Example: sales of the piggery"') +
-      '<div class="cyp-field field"><label for="dp-photo">Photo of the deposit slip</label><input class="cyp-input in" id="dp-photo" type="file" accept="image/*,application/pdf" data-photo="receipt"></div>' + (m.photo ? '<div class="good s" role="status">Photo ready</div>' : '') +
+      '<div class="cyp-field field"><label for="dp-photo">Photo of the deposit slip</label><input class="cyp-input in" id="dp-photo" type="file" accept="image/*,application/pdf" data-photo="receipt"></div>' + (m.photo ? '<div class="good s" role="status">Photo ready</div>' + docNew(m.photo, 'To save') : '') +
       err + '<div class="btns"><button type="button" class="cyp-btn cyp-btn--primary btn pri" id="dp-save" data-a="depSave">Save</button>' + close + '</div>';
   }
   if (x.type === 'file') {
@@ -3706,10 +3703,10 @@ function modal() {
     var wv = finFind(V().vouchers || [], x.id), ww = wv && wv.withdraw, wcan = iBank() && wv && !wv.dossier;
     h += '<h1>Money from the bank, voucher nr. ' + esc(wv ? wv.no : '') + '</h1>' + (wv ? '<div class="s m num">' + esc(bankName(wv.bank)) + ' · voucher total ' + money(wv.actual != null ? wv.actual : wv.total) + '</div>' : '');
     if (wcan) h += mField('Date taken out', 'vw-date', 'date', 'date', 'max="' + today() + '"') + mField('Amount taken out, in Kwacha', 'vw-amount', 'amount', 'number', 'min="0" inputmode="decimal"') + mField('Note', 'vw-note', 'note', 'text', 'maxlength="200"') +
-      '<div class="cyp-field field"><label for="vw-photo">Photo of the bank paper</label><input class="cyp-input in" id="vw-photo" type="file" accept="image/*,application/pdf" data-photo="receipt"></div>' + (m.photo ? '<div class="good s" role="status">Photo ready</div>' : '') +
+      '<div class="cyp-field field"><label for="vw-photo">Photo of the bank paper</label><input class="cyp-input in" id="vw-photo" type="file" accept="image/*,application/pdf" data-photo="receipt"></div>' + (m.photo ? '<div class="good s" role="status">Photo ready</div>' + docNew(m.photo, 'To save') : '') +
       '<div class="s m">Keep the paper: it goes in the dossier.</div>';
     else if (ww) h += '<div class="s">' + money(ww.amount) + ' taken out by ' + esc(ww.by) + ', ' + d3(ww.date) + (ww.note ? ' · ' + esc(ww.note) : '') + '</div>';
-    if (ww && ww.photo) h += '<button type="button" class="cyp-btn btn" data-a="seeFile" data-id="' + esc(ww.photo) + '">See the bank paper</button>';
+    if (ww && ww.photo && !m.photo) h += docs([[ww.photo, 'Bank paper']]);
     if (x.pdf) h += '<a class="cyp-btn btn" href="' + x.pdf + '" download="bank-paper.pdf" target="_blank" rel="noopener">' + di('file-text') + 'Open the PDF</a>';
     if (x.img) h += '<img class="photo" alt="Photo of the bank paper" src="' + x.img + '" data-a="viewOpen">';
     if (x.wait) h += '<div class="s m">' + esc(x.wait) + '</div>';
@@ -3830,7 +3827,7 @@ function modal() {
   }
   if (x.type === 'proof') {
     var rq2 = finFind(V().requests, x.id), isR = x.what === 'receipt';
-    if (rq2) h += '<h1>' + (isR ? 'Receipts' : 'Proof of payment') + '</h1><div class="s m">' + reqNo(rq2) + ' · ' + esc(rq2.what) + '</div><div class="cyp-field field"><label for="pr-photo">' + (isR ? 'Photos or PDFs, one or more' : 'Photo or PDF') + '</label><input class="cyp-input in" id="pr-photo" type="file" accept="image/*,application/pdf" data-photo="' + (isR ? 'receipts" multiple' : 'receipt"') + '></div>' + (isR ? ((m.photos || []).length ? '<div class="good s" role="status" id="pr-n">' + plural(m.photos.length, 'receipt', 'receipts') + ' ready to save</div>' : '') : m.photo ? '<div class="good s" role="status">Proof added</div>' : '') + err +
+    if (rq2) h += '<h1>' + (isR ? 'Receipts' : 'Proof of payment') + '</h1><div class="s m">' + reqNo(rq2) + ' · ' + esc(rq2.what) + '</div><div class="cyp-field field"><label for="pr-photo">' + (isR ? 'Photos or PDFs, one or more' : 'Photo or PDF') + '</label><input class="cyp-input in" id="pr-photo" type="file" accept="image/*,application/pdf" data-photo="' + (isR ? 'receipts" multiple' : 'receipt"') + '></div>' + (isR ? ((m.photos || []).length ? '<div class="good s" role="status" id="pr-n">' + plural(m.photos.length, 'receipt', 'receipts') + ' ready to save</div>' + m.photos.map(function (p, i) { return docNew(p, 'Receipt ' + (i + 1)); }).join('') : '') : m.photo ? '<div class="good s" role="status">Proof added</div>' + docNew(m.photo, 'To save') : '') + err +
       '<div class="btns"><button type="button" class="cyp-btn cyp-btn--primary btn pri" id="pr-save" data-a="proofSave">Save</button>' + close + '</div>';
   }
   if (x.type === 'mestore') {
@@ -3842,7 +3839,7 @@ function modal() {
     var pv = x.v ? finFind(V().vouchers || [], x.v) : null;
     h += '<h1>' + (x.need ? 'Proof of payment' : x.trf ? 'Transfer done' : 'Mark as given') + '</h1>' + (pq ? '<div class="s m num">' + reqNo(pq) + ' · ' + esc(pq.what) + '</div><div class="num">Paid ' + money(finPaid(pq)) + ' of ' + money(pq.amount) + ' · left ' + money(restOf(pq)) + '</div>' + (pv && pq && vPartOf(pv, pq) < pq.amount - 0.005 ? '<div class="num" id="pp-part">On ' + esc(vName(pv)) + ': ' + money(vPartOf(pv, pq)) + ', given ' + money(vGiven(pq, pv)) + '</div>' : '') : '') +
       mField(x.trf ? 'Amount sent, in Kwacha' : 'Amount paid now, in Kwacha', 'pp-amount', 'amount', 'number', 'min="0" inputmode="decimal"') + mField(x.trf ? 'Sent to' : 'Given to', 'pp-to', 'to', 'text', 'maxlength="60" autocomplete="off"', x.trf ? 'Name of the account that received the money.' : 'Who received the money.') + mField(x.trf ? 'Date of the transfer' : 'Date given', 'pp-date', 'date', 'date', 'max="' + today() + '"') +
-      (x.trf ? '<div class="cyp-field field"><label for="pp-photo">Proof of payment</label><input class="cyp-input in" id="pp-photo" type="file" accept="image/*,application/pdf" data-photo="receipt"></div>' + (m.photo ? '<div class="good s" role="status">Photo ready</div>' : '') : '') +
+      (x.trf ? '<div class="cyp-field field"><label for="pp-photo">Proof of payment</label><input class="cyp-input in" id="pp-photo" type="file" accept="image/*,application/pdf" data-photo="receipt"></div>' + (m.photo ? '<div class="good s" role="status">Photo ready</div>' + docNew(m.photo, 'To save') : '') : '') +
       (!x.trf && pq && pq.items && pq.items.length > 1 ? '<fieldset class="fin-pit" id="pp-items"><legend class="b">Items given to another person</legend><div class="s m">Leave empty when the item went to the person above.</div>' + itemsNow(pq).map(function (it) { return mField(esc(it.what) + (it.qty ? ', ' + itemQty(it) : ''), 'pp-it' + it.i, 'it' + it.i, 'text', 'maxlength="60" autocomplete="off"'); }).join('') + '</fieldset>' : '') +
       '<div class="cyp-checklist cyp-checklist__rows checks"><label><input type="checkbox" id="pp-close" data-m="close"' + (m.close ? ' checked' : '') + '>Nothing more to pay on this request</label></div>' + err +
       '<div class="btns"><button type="button" class="cyp-btn cyp-btn--primary btn pri" data-a="payPartSave">Save</button>' + close + '</div>';
@@ -4258,7 +4255,109 @@ function finReqLine(q, v, act, note) {
   return '<li class="fin-fl" id="fin-l-' + esc(q.id) + '"><div class="fin-fl__t"><b>' + esc(q.what) + '</b><span class="s m">' + reqNo(q) + ' · ' + esc(secName(q.section)) + askOn(q) + (q.supplier ? ' · ' + esc(q.supplier) : '') + '</span>' + (note ? '<span class="s">' + note + '</span>' : '') + '</div><span class="num b">' + money(vPartOf(v, q)) + '</span>' + (act ? '<div class="fin-fl__a">' + act + '</div>' : '') + '</li>';
 }
 function finPays2(q, v) { return paysOn(q, v).map(function (p) { return (p.to ? 'to ' + esc(p.to) + ', ' : '') + d3(p.date); }).join('; '); }
-function finSee(id, label) { return '<button type="button" class="cyp-btn btn fin-wauto" data-a="seeFile" data-id="' + esc(id) + '">' + di('image') + label + '</button>'; }
+/* beta 1.49.1: the uploaded documents. DOCS holds what was read, by id: url the picture (the first page of a PDF), small the same for the
+   tables, n the pages, pdf the file itself. docs() draws the places, docWatch() reads the ones on the screen, docPaint() fills them */
+var DOCS = {}, DOCN = 0, DOCW = [], DOCIO = null, DOCNEW = null, DOCMAX = 40;
+function docs(L, size) {
+  L = L.filter(function (x) { return !!x[0]; }); if (!L.length) return '';
+  return '<div class="fin-docs' + (size ? ' fin-docs--' + size : '') + '">' + L.map(function (x) {
+    return '<button type="button" class="fin-doc" data-a="seeFile" data-id="' + esc(x[0]) + '" aria-label="' + esc(x[1]) + ': open it bigger"><span class="fin-doc__p" data-pic="' + esc(x[0]) + '" data-size="' + (size || '') + '" data-st="' + docSt(x[0]) + '">' + docIn(x[0], size) + '</span><span class="fin-doc__t">' + esc(x[1]) + '</span></button>';
+  }).join('') + '</div>';
+}
+function docSt(id) { var d = DOCS[id]; return d && d.url ? 'pic' : ''; }
+function docIn(id, size) {
+  var d = DOCS[id] || {}, w = function (t) { return '<span class="fin-doc__w">' + t + '</span>'; }, s = size === 's';
+  if (id === 'pending') return w(s ? 'Not here yet' : 'Not here yet: it is still on the phone of who added it.');
+  if (d.url) return '<img alt="" width="' + d.w + '" height="' + d.h + '" src="' + (s ? d.small : d.url) + '">' + (d.n > 1 ? '<span class="fin-doc__n">' + (s ? d.n + ' pages' : 'Page 1 of ' + d.n) + '</span>' : '');
+  if (d.pdf) return w(di('file-text') + 'PDF');
+  if (d.err) return w(s ? (d.err === 'net' ? 'No internet' : 'Not found') : DOCERR[d.err]);
+  return w('Opening...');
+}
+var DOCERR = { net: 'No internet: the document shows here when the internet is back.', none: 'The document was not found.' };
+function docUrl(mime, b64) { var bin = atob(b64), u8 = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k); return URL.createObjectURL(new Blob([u8], { type: mime })); }
+/* the picture is ready when its size is known, so the page keeps its place */
+function docPic(d, src) {
+  return new Promise(function (res) {
+    var im = new Image();
+    im.onload = function () {
+      var k = Math.min(1, 300 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'), g = c.getContext('2d');
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      d.w = im.naturalWidth; d.h = im.naturalHeight; d.small = c.toDataURL('image/jpeg', 0.8); d.url = src; res(d);
+    };
+    im.onerror = function () { if (!d.pdf) d.err = 'none'; res(d); };
+    im.src = src;
+  });
+}
+function docMake(d, f) {
+  if (f.mime !== 'application/pdf') return docPic(d, docUrl(f.mime, f.b64));
+  d.pdf = docUrl(f.mime, f.b64); d.b64 = f.b64;
+  return pdfPages(f.b64, 1).then(function (P) { d.n = P.total; return docPic(d, P[0]); }).catch(function () { return d; });
+}
+/* three at a time */
+function docTurn(fn) {
+  return new Promise(function (res) {
+    var go = function () { DOCN++; fn().then(function (x) { DOCN--; res(x); if (DOCW.length) DOCW.shift()(); }); };
+    if (DOCN < 3) go(); else DOCW.push(go);
+  });
+}
+function docGet(id) {
+  var d = DOCS[id]; if (d && d.p) return d.p; if (d && !d.err) return Promise.resolve(d);
+  d = DOCS[id] = {};
+  d.p = docSaved(id).then(function (f) {
+    if (f) return docMake(d, f);
+    return docTurn(function () {
+      if (!S.me || DOCS[id] !== d) return Promise.resolve(d);
+      return call({ action: 'file_get', user: S.me.id, cred: S.cred, id: id }).then(function (r) { if (r && r.ok) { docKeep(id, r); return docMake(d, r); } d.err = r && r.error === 'id' ? 'none' : 'net'; return d; }).catch(function () { d.err = 'net'; return d; });
+    });
+  }).then(function () { d.p = null; d.at = Date.now(); if (DOCS[id] === d) docPaint(id); return d; });
+  return d.p;
+}
+function docPaint(id) { Array.prototype.forEach.call(document.querySelectorAll('[data-pic]'), function (el) { if (el.dataset.pic !== id) return; el.innerHTML = docIn(id, el.dataset.size); el.dataset.st = docSt(id); }); }
+function docWatch() {
+  if (DOCIO) DOCIO.disconnect();
+  var L = Array.prototype.filter.call(document.querySelectorAll('[data-pic]'), function (el) { var id = el.dataset.pic, d = DOCS[id]; return id !== 'pending' && (!d || (d.err === 'net' && S.online && Date.now() - d.at > 5000)); });
+  if (!L.length) return;
+  if (!window.IntersectionObserver) { L.forEach(function (el) { docGet(el.dataset.pic); }); return; }
+  if (!DOCIO) DOCIO = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { DOCIO.unobserve(e.target); docGet(e.target.dataset.pic); } }); }, { rootMargin: '300px' });
+  L.forEach(function (el) { DOCIO.observe(el); });
+}
+/* on this device: the last 40, only of the shared database, never on a computer used by several people; signing out takes them off */
+function docOn() { return !!S.cfg && S.cfg.mode === 'shared' && !sharedPc(); }
+function docSaved(id) { return docOn() ? KV.get('doc:' + id).catch(function () { return null; }) : Promise.resolve(null); }
+function docKeep(id, f) {
+  if (!docOn()) return;
+  KV.set('doc:' + id, { mime: f.mime, b64: f.b64 });
+  docKeep.q = (docKeep.q || Promise.resolve()).then(function () { return KV.get('docs'); }).then(function (l) { l = (l || []).filter(function (x) { return x !== id; }); l.push(id); while (l.length > DOCMAX) KV.set('doc:' + l.shift(), null); return KV.set('docs', l); }).catch(function () {});
+}
+function docDrop(saved) {
+  Object.keys(DOCS).forEach(function (k) { var d = DOCS[k]; [d.url, d.pdf].forEach(function (u) { if (u && u.indexOf('blob:') === 0) URL.revokeObjectURL(u); }); }); DOCS = {};
+  if (saved) docKeep.q = (docKeep.q || Promise.resolve()).then(function () { return KV.get('docs'); }).then(function (l) { (l || []).forEach(function (x) { KV.set('doc:' + x, null); }); return KV.set('docs', []); }).catch(function () {});
+}
+/* the documents of the requests that wait for this person are read before they are opened, one at a time */
+function docAhead() {
+  var c = navigator.connection; if (docAhead.t || !S.me || !S.cfg || S.cfg.mode !== 'shared' || !S.online || document.hidden || (c && c.saveData)) return;
+  docAhead.t = setTimeout(function () {
+    docAhead.t = 0; if (!S.me || !S.cache || S.syncing || document.hidden || docAhead.on) return;
+    var L = V().requests.filter(function (r) { return r.quoteFile && r.quoteFile !== 'pending' && !r.draft && ((r.status === 'Review' && finCanRev(S.me, r)) || (r.status === 'Waiting' && S.me.role === 'director')); }).slice(0, 12).filter(function (r) { return !DOCS[r.quoteFile]; });
+    if (!L.length) return;
+    docAhead.on = true; docGet(L[0].quoteFile).then(function () { docAhead.on = false; docAhead(); });
+  }, 1200);
+}
+/* a file just chosen, before it is saved */
+function docNew(p, label) {
+  if (!p || !p.b64) return '';
+  if (!DOCNEW) DOCNEW = new WeakMap();
+  var id = DOCNEW.get(p); if (!id) { id = 'new:' + uid(); DOCNEW.set(p, id); }
+  if (!DOCS[id]) { var d = DOCS[id] = {}; d.p = docMake(d, p).then(function () { d.p = null; if (DOCS[id] === d) docPaint(id); return d; }); }
+  return docs([[id, label]], 'm');
+}
+/* the documents of a request; the proofs of payment only for who sees all the requests */
+function docsOf(r, all) {
+  var R = rcFiles(r), P = all ? (r.pays || []).filter(function (p) { return !!p.photo; }) : [];
+  return [[r.quoteFile, 'Supporting document'], [r.docFile, 'Document'], [r.receiptFile, 'Receipt']].concat(R.map(function (x, i) { return [x.file, R.length > 1 ? 'Receipt ' + (i + 1) : 'Receipt']; }), P.map(function (p, i) { return [p.photo, P.length > 1 ? 'Proof of payment ' + (i + 1) : 'Proof of payment']; }));
+}
+function rcPics(r) { var P = (r.pays || []).filter(function (p) { return !!p.photo; }); return docs(P.map(function (p, i) { return [p.photo, P.length > 1 ? 'Proof ' + (i + 1) : 'Proof']; }).concat(rcFiles(r).map(function (x, i, F) { return [x.file, F.length > 1 ? 'Receipt ' + (i + 1) : 'Receipt']; })), 's'); }
+function rcDocs(r, size) { var F = rcFiles(r); return docs(F.map(function (x, i) { return [x.file, F.length > 1 ? 'Receipt ' + (i + 1) : 'Receipt']; }), size); }
 function finCard(v) {
   var n = finNext(v), s = n.s, at = s.step === 'pay' ? 1 : s.step === 'rcpt' ? 2 : 3, id = esc(v.id), names = ['Voucher', 'Paid', 'Receipts', 'Checked and stored'];
   var h = '<section class="cyp-card card fin-fc" id="fin-' + id + '"><div class="row"><h2 class="heading-3">' + esc(vName(v)) + '</h2><span class="num b">' + money(vMoney(v)) + '</span></div><div class="s m">' + esc(bankName(v.bank)) + ' · ' + d3(v.date) + (v.payee ? ' · ' + esc(v.payee) : '') + '</div>' +
@@ -4280,7 +4379,7 @@ function finCard(v) {
   } else if (s.step === 'rcpt') {
     h += '<h3 class="fin-fh">' + di('receipt') + 'Receipts of the cash</h3><ul class="fin-fls">' + s.need.map(function (q) {
       var F = rcFiles(q), mine = rcMine(q), k = esc(q.id), many = q.items && q.items.length > 1;
-      var a = (F.length ? '<div class="fin-acts">' + F.map(function (x, i) { return finSee(x.file, F.length > 1 ? 'Receipt ' + (i + 1) : 'See the receipt'); }).join('') + '</div>' : '') +
+      var a = rcDocs(q, 'm') +
         (mine ? '<div class="cyp-checklist checks fin-frc">' + (many && !q.receipt ? itemsNow(q, finPaid(q)).map(function (it) { return '<label><input type="checkbox" id="fin-r-' + k + '-' + it.i + '" data-a="filedTick" data-id="' + k + '" data-k="receipt" data-item="' + it.i + '"' + (rcItemOn(q, it.i) ? ' checked' : '') + '>' + esc(it.what) + '</label>'; }).join('') : '') +
           '<label><input type="checkbox" id="fin-r-' + k + '" data-a="filedTick" data-id="' + k + '" data-k="receipt"' + (q.receipt ? ' checked' : '') + '>' + (many && !q.receipt ? 'All the receipts are here' : 'The receipt is here') + '</label></div>' + rcAddBtn(q, false) : '');
       return finReqLine(q, v, a, 'Given ' + finPays2(q, v) + (q.receipt ? '' : q.brought ? ' · ' + 'paper brought ' + d3(finToday(q.brought.at)) : F.length ? '' : ' · ' + (rcptLate(q) > 0 ? '<b>' + plural(rcptLate(q), 'day', 'days') + ' late</b>' : 'due ' + d3(rcptDue(q)))) + (mine ? '' : ' · ' + esc(rcWho(q)) + ' ticks it'));
@@ -4295,11 +4394,12 @@ function finPack(v, s) {
   var li = function (ok, t, x) { return '<li class="' + (ok ? 'ok' : '') + '">' + di(ok ? 'circle-check' : 'triangle-alert') + '<span>' + t + '</span>' + (x || '') + '</li>'; };
   var h = '<ul class="fin-dos fin-pack">' + li(true, 'Payment voucher nr. ' + esc(v.no));
   s.reqs.forEach(function (q) { h += li(true, 'Requisition ' + reqNo(q) + ', ' + esc(q.what), '<button type="button" class="cyp-btn btn fin-wauto" data-a="openReq" data-id="' + esc(q.id) + '">See it</button>'); });
-  if (s.cashAll.length) h += li(!!(v.withdraw && v.withdraw.photo), 'Withdrawal slip', v.withdraw && v.withdraw.photo ? finSee(v.withdraw.photo, 'See it') : '');
-  s.reqs.filter(byTrf).forEach(function (q) { paysOn(q, v).forEach(function (p) { h += li(!!p.photo, 'Proof of payment, ' + reqNo(q), p.photo ? finSee(p.photo, 'See it') : ''); }); });
-  s.reqs.forEach(function (q) { var F = rcFiles(q), need = s.need.indexOf(q) >= 0; if (!need && !F.length) return; h += li(!!q.receipt || !need, (F.length > 1 ? plural(F.length, 'receipt', 'receipts') + ', ' : 'Receipt, ') + reqNo(q), F.map(function (x, i) { return finSee(x.file, F.length > 1 ? 'Receipt ' + (i + 1) : 'See it'); }).join('')); });
-  var ad = v.dossier ? [] : s.reqs.filter(rcMine);
-  return h + '</ul>' + (ad.length ? '<div class="fin-links">' + ad.map(function (q) { return rcAddBtn(q, ad.length > 1); }).join('') + '</div>' : '');
+  if (s.cashAll.length) h += li(!!(v.withdraw && v.withdraw.photo), 'Withdrawal slip', '');
+  s.reqs.filter(byTrf).forEach(function (q) { paysOn(q, v).forEach(function (p) { h += li(!!p.photo, 'Proof of payment, ' + reqNo(q), ''); }); });
+  s.reqs.forEach(function (q) { var F = rcFiles(q), need = s.need.indexOf(q) >= 0; if (!need && !F.length) return; h += li(!!q.receipt || !need, (F.length > 1 ? plural(F.length, 'receipt', 'receipts') + ', ' : 'Receipt, ') + reqNo(q), ''); });
+  var ad = v.dossier ? [] : s.reqs.filter(rcMine), P = [[(v.withdraw || {}).photo, 'Withdrawal slip']];
+  s.reqs.forEach(function (q) { docsOf(q, true).forEach(function (x) { P.push([x[0], x[1] + ', ' + reqNo(q)]); }); });
+  return h + '</ul>' + docs(P, 'm') + (ad.length ? '<div class="fin-links">' + ad.map(function (q) { return rcAddBtn(q, ad.length > 1); }).join('') + '</div>' : '');
 }
 function scrFin() {
   var L = finList(), now = L.filter(finMineNow), wait = L.filter(function (v) { return now.indexOf(v) < 0; });
@@ -4409,7 +4509,7 @@ function planData(acct, ym, depth) {
     Object.keys(s.weeks || {}).forEach(function (wk) { var d = (s.weeksDate || {})[wk] || wk; if (inM(d)) { var r = rowOf(d); r.inRec += s.weeks[wk]; r.items.push({ t: 'in', name: 'Money received', date: d, paid: s.weeks[wk] }); } });
     rows.forEach(function (r) { if (r.inExp != null && !r.items.some(function (x) { return x.t === 'in' && x.exp != null; })) r.items.push({ t: 'in', name: 'Money expected', date: r.from, exp: r.inExp }); });
   }
-  deposits().forEach(function (x) { if (x.acct === acct && inM(x.date)) { var r = rowOf(x.date); r.inRec += x.amount; r.items.push({ t: 'in', name: 'Money put in the bank' + (x.note ? ': ' + x.note : ''), date: x.date, paid: x.amount }); } });
+  deposits().forEach(function (x) { if (x.acct === acct && inM(x.date)) { var r = rowOf(x.date); r.inRec += x.amount; r.items.push({ t: 'in', name: 'Money put in the bank' + (x.note ? ': ' + x.note : ''), date: x.date, paid: x.amount, photo: x.photo }); } });
   /* the fixed payments, on their day */
   var salFix = finArr(s.fixed).some(function (f) { return f.acct === acct && f.kind === 'salaries'; });
   finArr(s.fixed).forEach(function (f) {
@@ -4465,7 +4565,7 @@ function wkLabel(r) { var a = r.from, b = r.to; return Number(a.slice(8, 10)) + 
 function planItem(x) {
   var st = x.t === 'wait' ? '<span class="cyp-tag cyp-tag--warn">Waiting for a decision</span>' : x.t === 'in' ? '' : x.paid != null && !(x.left > 0.005) ? '<span class="cyp-tag cyp-tag--ok">Paid</span>' : x.left > 0.005 ? '<span class="cyp-tag">To pay ' + kw(x.left) + '</span>' : '';
   var nm = x.q ? '<button type="button" class="fin-linkbtn" data-a="openReq" data-id="' + esc(x.q.id) + '">' + esc(reqNo(x.q)) + '</button> ' + esc(x.name) + (x.sal ? ' (salaries)' : '') : esc(x.name) + (x.est ? ' <span class="m">(estimate)</span>' : '');
-  return '<li class="fin-plan__it fin-plan__it--' + x.t + '"><span class="fin-plan__d">' + d3(x.date) + '</span><span class="fin-grow">' + nm + ' ' + st + '</span><span class="num">' + (x.exp != null ? kw(x.exp) : '') + (x.paid != null ? '<span class="s m"> · ' + (x.t === 'in' ? 'received ' : 'paid ') + kw(x.paid) + '</span>' : '') + '</span></li>';
+  return '<li class="fin-plan__it fin-plan__it--' + x.t + '"><span class="fin-plan__d">' + d3(x.date) + '</span><span class="fin-grow">' + nm + ' ' + st + '</span><span class="num">' + (x.exp != null ? kw(x.exp) : '') + (x.paid != null ? '<span class="s m"> · ' + (x.t === 'in' ? 'received ' : 'paid ') + kw(x.paid) + '</span>' : '') + '</span>' + (x.photo && finSeesAll(S.me) ? docs([[x.photo, 'Deposit slip']], 's') : '') + '</li>';
 }
 function planHas() { return tabsFor().some(function (t) { return t[0] === 'mplan'; }); }
 function fixWaitN() { return fixRows().filter(function (f) { var st = fixState(f); return st.k === 'aside' && f.kind !== 'salaries'; }).length; }
@@ -4524,7 +4624,7 @@ function scrTrf() {
   var done = []; V().requests.forEach(function (r) { (r.pays || []).forEach(function (p) { if (p.pay === 'bank' && p.amount > 0 && (p.v || p.photo)) done.push({ r: r, p: p }); }); });
   done.sort(function (a, b) { return a.p.at < b.p.at ? 1 : -1; });
   if (done.length) h += '<h2 class="heading-3">Done lately</h2><div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="trf-done"><thead><tr><th scope="col">Request</th><th scope="col">Sent to</th><th scope="col" class="num">Amount</th><th scope="col">Date</th><th scope="col"><span class="fin-sr">Slip</span></th></tr></thead><tbody>' +
-    done.slice(0, 8).map(function (x) { return '<tr><th scope="row">' + esc(x.r.what) + '<div class="s m">' + reqNo(x.r) + '</div></th><td>' + esc(x.p.to || '') + '</td><td class="num">' + kw(x.p.amount) + '</td><td>' + d3(x.p.date) + '</td><td>' + (x.p.photo ? '<button type="button" class="cyp-btn btn fin-wauto" data-a="seeFile" data-id="' + esc(x.p.photo) + '">See the slip</button>' : '<span class="m">no slip</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    done.slice(0, 8).map(function (x) { return '<tr><th scope="row">' + esc(x.r.what) + '<div class="s m">' + reqNo(x.r) + '</div>' + (isWide() ? '' : docs([[x.p.photo, 'Proof']], 's')) + '</th><td>' + esc(x.p.to || '') + '</td><td class="num">' + kw(x.p.amount) + '</td><td>' + d3(x.p.date) + '</td><td>' + (x.p.photo ? isWide() ? docs([[x.p.photo, 'Proof']], 's') : 'Sent' : '<span class="m">no slip</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>';
   return h + '</main>';
 }
 /* ---------- receipts: due at the end of the month the money was given (Mauro, 14/12); who to chase, late first ---------- */
@@ -4590,12 +4690,13 @@ function scrRcpt() {
   h += '<div class="s m" id="rc-count">' + plural(T.length, 'payment', 'payments') + ' · ' + money(sumPaid(T)) + '</div><div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="rc-t"><thead><tr><th scope="col">Request</th><th scope="col">Department</th><th scope="col">Given</th><th scope="col">Paid by</th><th scope="col" class="num">Amount</th><th scope="col">Voucher</th><th scope="col">Receipt</th><th scope="col">Dossier</th></tr></thead><tbody>' +
     T.slice(0, 300).map(function (r) {
       var can = rcMine(r), s2 = rcState(r), v = rcVouch(r), ps = paysOf(r), to = ps.length ? ps[ps.length - 1].to : '';
-      var s3 = rc3(r), rc = s3 === 'proof' ? '<span class="cyp-tag cyp-tag--ok" id="rc-st-' + esc(r.id) + '">' + di('circle-check') + 'Proof of payment</span> ' + (r.pays || []).filter(function (p) { return !!p.photo; }).map(function (p, i, L) { return finSee(p.photo, L.length > 1 ? 'Proof ' + (i + 1) : 'See it'); }).join(' ') + (rcFiles(r).length ? ' ' + rcFileBtns(r) : '') : s3 === 'noproof' ? '<span class="cyp-tag cyp-tag--warn" id="rc-st-' + esc(r.id) + '">Proof of payment missing</span>' : s3 === 'checked' ? '<span class="cyp-tag cyp-tag--ok" id="rc-st-' + esc(r.id) + '">' + di('circle-check') + 'Checked' + (r.receiptAt ? ' ' + d3(finToday(r.receiptAt)) : '') + '</span>' :
+      var s3 = rc3(r), rc = s3 === 'proof' ? '<span class="cyp-tag cyp-tag--ok" id="rc-st-' + esc(r.id) + '">' + di('circle-check') + 'Proof of payment</span>' : s3 === 'noproof' ? '<span class="cyp-tag cyp-tag--warn" id="rc-st-' + esc(r.id) + '">Proof of payment missing</span>' : s3 === 'checked' ? '<span class="cyp-tag cyp-tag--ok" id="rc-st-' + esc(r.id) + '">' + di('circle-check') + 'Checked' + (r.receiptAt ? ' ' + d3(finToday(r.receiptAt)) : '') + '</span>' :
         '<span class="cyp-tag ' + (s3 === 'check' ? '' : s2 === 'late' ? 'cyp-tag--danger' : 'cyp-tag--warn') + '" id="rc-st-' + esc(r.id) + '">' + (s3 === 'check' ? 'To be checked' : 'Missing') + '</span><div class="s m">' + (s3 === 'check' ? esc(rcHow(r)) : s2 === 'part' ? 'Comes with the last part' : s2 === 'late' ? plural(rcptLate(r), 'day', 'days') + ' late' : 'Due ' + d3(rcptDue(r))) + '</div>' +
         (s2 !== 'part' && can ? '<label class="fin-rctk"><input type="checkbox" id="rcpt-t-' + esc(r.id) + '" data-a="filedTick" data-id="' + esc(r.id) + '" data-k="receipt"><span>Tick when checked' + (r.items && r.items.length > 1 ? ', all the items' : '') + '</span></label>' : '') +
         (r.items && r.items.length > 1 ? '<div class="fin-rcits">' + itemsNow(r, finPaid(r)).map(function (it) { return can ? '<label class="fin-rctk"><input type="checkbox" id="rcpt-t-' + esc(r.id) + '-' + it.i + '" data-a="filedTick" data-id="' + esc(r.id) + '" data-k="receipt" data-item="' + it.i + '"' + (rcItemOn(r, it.i) ? ' checked' : '') + '><span>' + esc(it.what) + '</span></label>' : '<div class="s">' + (rcItemOn(r, it.i) ? di('circle-check') : '') + esc(it.what) + '</div>'; }).join('') + '</div>' : '') +
-        (rcFiles(r).length ? ' ' + rcFileBtns(r) : '');
-      return '<tr id="rc-r-' + esc(r.id) + '" class="fin-rc--' + s2 + '"><th scope="row"><span class="b">' + esc(r.what) + '</span><span class="s m"> ' + reqNo(r) + askOn(r) + '</span></th><td class="s">' + esc(secName(r.section)) + '</td><td class="s">' + d3(paidDay(r)) + (to ? ', to ' + esc(to) : '') + (r.pays || []).filter(function (p) { return p.items; }).map(function (p) { return '<div class="m">' + payItemsText(r, p) + '</div>'; }).join('') + '</td><td class="s" id="rc-way-' + esc(r.id) + '">' + (rcWay(r) === 'cash' ? 'Cash' : 'Transfer') + '</td><td class="num">' + money(finPaid(r)) + '</td><td class="s">' + (v ? esc(vName(v)) : '–') + '</td><td>' + rc + '</td><td class="s">' + (v && v.dossier ? di('folder-check') + ' Closed' : 'Not closed') + '</td></tr>';
+        '';
+      if (isWide()) rc += rcPics(r);
+      return '<tr id="rc-r-' + esc(r.id) + '" class="fin-rc--' + s2 + '"><th scope="row"><span class="b">' + esc(r.what) + '</span><span class="s m"> ' + reqNo(r) + askOn(r) + '</span>' + (isWide() ? '' : rcPics(r)) + '</th><td class="s">' + esc(secName(r.section)) + '</td><td class="s">' + d3(paidDay(r)) + (to ? ', to ' + esc(to) : '') + (r.pays || []).filter(function (p) { return p.items; }).map(function (p) { return '<div class="m">' + payItemsText(r, p) + '</div>'; }).join('') + '</td><td class="s" id="rc-way-' + esc(r.id) + '">' + (rcWay(r) === 'cash' ? 'Cash' : 'Transfer') + '</td><td class="num">' + money(finPaid(r)) + '</td><td class="s">' + (v ? esc(vName(v)) : '–') + '</td><td>' + rc + '</td><td class="s">' + (v && v.dossier ? di('folder-check') + ' Closed' : 'Not closed') + '</td></tr>';
     }).join('') + '</tbody></table></div>' + (T.length > 300 ? '<div class="s m">The first 300. Choose a month or a department to see the others.</div>' : '');
   /* who to chase */
   all = all.filter(rcNeeds);
@@ -4610,7 +4711,7 @@ function scrRcpt() {
       (g.late > 0 ? '<span class="fin-late__days"><b class="num">' + g.late + '</b>' + (g.late === 1 ? 'day late' : 'days late') + '</span>' : '<span class="cyp-tag">Due ' + d3(rcptDue(g.reqs[0])) + '</span>') + '</div>' +
       '<div class="cyp-checklist cyp-checklist__rows checks">' + g.reqs.map(function (r) {
         var v = rcptVoucher(r) || (r.voucherId ? finFind(V().vouchers || [], r.voucherId) : null);
-        return '<label class="fin-rcpt"><input type="checkbox" id="rcpt-tick-' + esc(r.id) + '" data-a="filedTick" data-id="' + esc(r.id) + '" data-k="receipt"' + (rcMine(r) ? '' : ' disabled') + '><span class="fin-rcpt__what"><b>' + esc(r.what) + '</b><span class="s m">' + reqNo(r) + ' · ' + esc(secName(r.section)) + askOn(r) + ' · given ' + d3(paidDay(r)) + (v ? ' · ' + esc(vName(v)) : '') + (rcptLate(r) > 0 ? '' : ' · due ' + d3(rcptDue(r))) + '</span>' + lateTag(rcptLate(r)) + (r.rcptFile ? '<span class="wrap"><span class="cyp-tag cyp-tag--ok">' + di('camera') + 'Sent by ' + esc(r.rcptBy || '') + ', ' + d3(finToday(r.rcptAt)) + '</span><button type="button" class="cyp-btn btn fin-wauto" id="rcpt-see-' + esc(r.id) + '" data-a="seeFile" data-id="' + esc(r.rcptFile) + '">See it</button></span>' : '') + '</span><span class="num b">' + money(finPaid(r)) + '</span></label>';
+        return '<label class="fin-rcpt"><input type="checkbox" id="rcpt-tick-' + esc(r.id) + '" data-a="filedTick" data-id="' + esc(r.id) + '" data-k="receipt"' + (rcMine(r) ? '' : ' disabled') + '><span class="fin-rcpt__what"><b>' + esc(r.what) + '</b><span class="s m">' + reqNo(r) + ' · ' + esc(secName(r.section)) + askOn(r) + ' · given ' + d3(paidDay(r)) + (v ? ' · ' + esc(vName(v)) : '') + (rcptLate(r) > 0 ? '' : ' · due ' + d3(rcptDue(r))) + '</span>' + lateTag(rcptLate(r)) + (r.rcptFile ? '<span class="wrap"><span class="cyp-tag cyp-tag--ok">' + di('camera') + 'Sent by ' + esc(r.rcptBy || '') + ', ' + d3(finToday(r.rcptAt)) + '</span>' + rcDocs(r, 's') + '</span>' : '') + '</span><span class="num b">' + money(finPaid(r)) + '</span></label>';
       }).join('') + '</div><div class="btns"><button type="button" class="cyp-btn btn fin-wauto" id="rcpt-copy-' + i + '" data-a="rcptCopy" data-id="' + i + '">' + di('message-square') + 'Copy a reminder</button></div></section>';
   });
   return h + '</div></main>';
@@ -4641,12 +4742,12 @@ function scrDos() {
     var q = vReqs(v), ok = dosReady(v), w = v.withdraw, nb = needsBank(v);
     h += '<section class="cyp-card card" id="dos-' + esc(v.id) + '"><div class="row"><h2 class="heading-3">Dossier ' + esc(vName(v)) + '</h2><span class="num b">' + money(vMoney(v)) + '</span></div><ul class="fin-dos">' +
       li(true, 'Payment voucher, final', ' <button type="button" class="cyp-btn btn fin-wauto" data-a="vEdit" data-id="' + esc(v.id) + '">Open to print</button>') +
-      (nb ? li(!!(w && w.photo), !w ? 'Bank paper of the withdrawal: the money is not taken from the bank yet' : w.photo ? 'Bank paper of the withdrawal, ' + d3(w.date) : 'Bank paper of the withdrawal: no photo written', w && w.photo ? ' <button type="button" class="cyp-btn btn fin-wauto" data-a="vWd" data-id="' + esc(v.id) + '">See it</button>' : '') : li(true, 'Paid by bank transfer: no withdrawal')) + '</ul>' +
+      (nb ? li(!!(w && w.photo), !w ? 'Bank paper of the withdrawal: the money is not taken from the bank yet' : w.photo ? 'Bank paper of the withdrawal, ' + d3(w.date) : 'Bank paper of the withdrawal: no photo written', w ? docs([[w.photo, 'Bank paper']], 'm') : '') : li(true, 'Paid by bank transfer: no withdrawal')) + '</ul>' +
       '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="dos-t-' + esc(v.id) + '"><caption>The requests: paper form and receipt</caption><thead><tr><th scope="col">Request</th><th scope="col">Given out</th><th scope="col">Receipt</th></tr></thead><tbody>' +
       q.map(function (r) {
         var ps = paysOn(r, v), given = r.status === 'Paid' || vGiven(r, v) >= vPartOf(v, r) - 0.005, Lv = rcptVoucher(r), slip = ps.filter(function (p) { return p.photo; })[0];
-        var rc = Lv && Lv.id !== v.id ? '<span class="m">with ' + esc(vName(Lv)) + '</span>' : !Lv && vRest(r, '') > 0.005 ? '<span class="m">with the last part</span>' : r.receipt ? '<span class="cyp-text-ok good">' + di('circle-check') + 'in</span>' : '<span class="m">missing</span>';
-        return '<tr class="tap cyp-tr--link"' + lk('openReq', r.id) + '><th scope="row"><b>' + esc(r.what) + '</b><div class="s m">' + reqNo(r) + ' · ' + money(vPartOf(v, r)) + (vPartOf(v, r) < finFull(r) - 0.005 ? ' of ' + money(finFull(r)) : '') + (byTrf(r) ? ' · bank transfer' : '') + '</div></th><td>' + (given ? di('circle-check') + (ps.length ? ps.map(function (p) { return (p.to ? esc(p.to) + ', ' : '') + d3(p.date); }).join('; ') : d3(paidDay(r))) + (slip ? ' · slip in' : '') : '<span class="m">not yet</span>') + '</td><td>' + rc + '</td></tr>';
+        var rc = Lv && Lv.id !== v.id ? '<span class="m">with ' + esc(vName(Lv)) + '</span>' : !Lv && vRest(r, '') > 0.005 ? '<span class="m">with the last part</span>' : r.receipt ? '<span class="cyp-text-ok good">' + di('circle-check') + 'in</span>' : '<span class="m">missing</span>'; rc += isWide() ? rcDocs(r, 's') : '';
+        return '<tr class="tap cyp-tr--link"' + lk('openReq', r.id) + '><th scope="row"><b>' + esc(r.what) + '</b><div class="s m">' + reqNo(r) + ' · ' + money(vPartOf(v, r)) + (vPartOf(v, r) < finFull(r) - 0.005 ? ' of ' + money(finFull(r)) : '') + (byTrf(r) ? ' · bank transfer' : '') + '</div>' + (isWide() ? '' : docs(ps.map(function (p) { return [p.photo, 'Proof']; }), 's') + rcDocs(r, 's')) + '</th><td>' + (given ? di('circle-check') + (ps.length ? ps.map(function (p) { return (p.to ? esc(p.to) + ', ' : '') + d3(p.date); }).join('; ') : d3(paidDay(r))) + (slip ? ' · slip in' + (isWide() ? docs(ps.map(function (p) { return [p.photo, 'Proof']; }), 's') : '') : '') : '<span class="m">not yet</span>') + '</td><td>' + rc + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<div class="btns"><button type="button" class="cyp-btn btn fin-wauto" id="dos-print-' + esc(v.id) + '" data-a="dosPrint" data-id="' + esc(v.id) + '">' + di('printer') + 'Print the whole dossier</button></div>' +
       (can ? '<div class="cyp-checklist checks"><label><input type="checkbox" id="dos-tick-' + esc(v.id) + '" data-a="vDossier" data-id="' + esc(v.id) + '"' + (ok ? '' : ' disabled') + '>The dossier is complete: everything above printed and in the folder</label></div>' : '') + '</section>';
@@ -4662,13 +4763,13 @@ function pdfLib() {
   }
   return pdfLib.p;
 }
-function pdfPages(b64) {
+function pdfPages(b64, max) {
   return pdfLib().then(function (lib) {
     var bin = atob(b64), u8 = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     var task = lib.getDocument({ data: u8, isEvalSupported: false });
     return task.promise.then(function (doc) {
       var out = [], page = function (n) {
-        if (n > Math.min(doc.numPages, 40)) return Promise.resolve(out);
+        out.total = doc.numPages; if (n > Math.min(doc.numPages, max || 40)) return Promise.resolve(out);
         return doc.getPage(n).then(function (pg) {
           var v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 1400 / Math.max(v1.width, 1) }), c = document.createElement('canvas');
           c.width = Math.round(vp.width); c.height = Math.round(vp.height);
@@ -4772,10 +4873,10 @@ function scrMoreP() {
 }
 
 var SCREENS = { fin: scrFin, mend: scrMend, cdec: scrCdec, review: function () { var h = scrReview(); if (S.ui.form.rid) return h; var b = scrRet(), i = b.indexOf('<div class="cyp-scroll">'), j = b.indexOf('<div class="cyp-scroll">', i + 10), k = h.lastIndexOf('</main>'); return i < 0 || j < 0 || k < 0 ? h : h.slice(0, k) + '<h2 class="heading-2" id="rv-back">Sent back to the requester</h2>' + b.slice(i, j) + h.slice(k); }, drafts: scrDrafts, ov: scrOv, give: scrGive, store: scrStore, bank: scrBank, trf: scrTrf, mplan: scrMonthPlan, rcpt: scrRcpt, dos: scrDos, bud: scrBudHub, year: scrYear, myrc: scrMyRc, set: scrSet, vch: scrVchD, vlist: scrVlist, vedit: scrVedit, reviewOld: scrReview, week: scrWeek, soon: scrSoon, 'new': scrNew, mine: scrMine, decide: scrDec, fund: scrFund, hist: scrHist, rov: scrRov, wkl: scrWkl, ret: scrRet, dead: scrDead, month: scrBud, pay: scrPay, rec: scrRec, over: scrOver, monthly: scrMonthly, plan: scrPlan, more: scrMoreP, all: scrAll, people: scrPeople, budget: scrBudget, comments: scrComments, report: scrReport };
-function render() { render0(); try { gsiDraw(); } catch (e) {} }
+function render() { render0(); docWatch(); docAhead(); try { gsiDraw(); } catch (e) {} }
 function render0() {
   try { if (S.me) budgetSync(V().settings); } catch (e) {}
-  var app = document.getElementById('app'), ae = document.activeElement, keep = ae && ae.id && app.contains(ae) ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd } : null, y = window.scrollY, sheet = app.querySelector('.cyp-sheet__body'), sy = sheet ? sheet.scrollTop : 0;
+  var app = document.getElementById('app'), ae = document.activeElement, keep = ae && ae.id && app.contains(ae) ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd } : null, y = window.scrollY, sheet = app.querySelector('.cyp-sheet__body'), sy = sheet ? sheet.scrollTop : 0, vp0 = document.getElementById('viewer-pages'), vy = vp0 ? vp0.scrollTop / Math.max(1, vp0.scrollHeight) * (vp0.querySelectorAll('img').length) : 0, vz = vp0 ? vp0.querySelector('img').style.width : '';
   var h;
   if (S.ui.screen === 'boot') h = head() + '<main><div class="s m">Opening...</div></main>';
   else if (S.ui.screen === 'start') h = head() + scrStart();
@@ -4790,12 +4891,15 @@ function render0() {
     if (!isWide() && (!inBar && (S.ui.hist || []).length && body.indexOf('data-a="back"') < 0 && body.indexOf('data-a="revClose"') < 0 && !/Back<\/button>/.test(body))) body = body.replace(/<main([^>]*)>/, function (m0) { return m0 + '<button type="button" class="cyp-btn btn fin-backtop" data-a="back">' + di('chevron-left') + 'Back</button>'; });
     h = head() + body + nav() + modal();
   }
-  if (S.ui.viewer) { var vw = S.ui.viewer; h += '<div class="viewer" role="dialog" aria-modal="true" aria-label="Document"><div class="vbar">' + (vw.pdf ? '<a class="cyp-btn btn" id="fv-pdf" href="' + vw.pdf + '" target="_blank" rel="noopener">' + di('file-text') + 'Open the PDF in a new page</a>' : '<button type="button" class="cyp-btn btn" data-a="viewZoom" data-id="-1"' + (vw.zoom <= 1 || !vw.src ? ' disabled' : '') + '>Smaller</button><button type="button" class="cyp-btn btn" data-a="viewZoom" data-id="1"' + (vw.zoom >= 5 || !vw.src ? ' disabled' : '') + '>Bigger</button>') + '<button type="button" class="cyp-btn cyp-btn--primary btn pri" id="viewer-close" data-a="viewClose">Close</button></div>' +
-    (vw.wait ? '<div class="fin-vwait" id="fv-wait" role="status">' + esc(vw.wait) + '</div>' : vw.pdf ? '<iframe class="fin-vpdf" id="viewer-pdf" title="Document" src="' + vw.pdf + '"></iframe>' : '<div class="vscroll' + (vw.zoom <= 1 ? ' fit' : '') + '"><img id="viewer-img" alt="Document" src="' + vw.src + '"' + (vw.zoom > 1 ? ' style="width:' + (vw.zoom * 100) + '%"' : '') + '></div>') + '</div>'; }
+  if (S.ui.viewer) { var vw = S.ui.viewer; h += '<div class="viewer" role="dialog" aria-modal="true" aria-label="Document"><div class="vbar">' + (vw.pdf ? '<a class="cyp-btn btn" id="fv-pdf" href="' + vw.pdf + '" target="_blank" rel="noopener">' + di('file-text') + 'Open the PDF in a new page</a>' : '') + (vw.pdf && !vw.pages ? '' : '<button type="button" class="cyp-btn btn" data-a="viewZoom" data-id="-1"' + (vw.zoom <= 1 || !(vw.src || vw.pages) ? ' disabled' : '') + '>Smaller</button><button type="button" class="cyp-btn btn" data-a="viewZoom" data-id="1"' + (vw.zoom >= 5 || !(vw.src || vw.pages) ? ' disabled' : '') + '>Bigger</button>') + '<button type="button" class="cyp-btn cyp-btn--primary btn pri" id="viewer-close" data-a="viewClose">Close</button></div>' +
+    (vw.wait ? '<div class="fin-vwait" id="fv-wait" role="status">' + esc(vw.wait) + '</div>' : vw.pages ? '<div class="vscroll" id="viewer-pages" tabindex="0" role="region" aria-label="Pages of the document">' + vw.pages.map(function (s, i) { return '<img class="fin-vpage" alt="Page ' + (i + 1) + ' of ' + vw.n + '" src="' + s + '" style="width:calc(min(100%,900px)*' + vw.zoom + ')">'; }).join('') + (vw.more ? '<div class="fin-vmore" role="status">Opening the other pages...</div>' : vw.n > vw.pages.length ? '<div class="fin-vmore">Open the PDF in a new page to see all the ' + vw.n + ' pages.</div>' : '') + '</div>' : vw.pdf ? '<iframe class="fin-vpdf" id="viewer-pdf" title="Document" src="' + vw.pdf + '"></iframe>' : '<div class="vscroll' + (vw.zoom <= 1 ? ' fit' : '') + '"><img id="viewer-img" alt="Document" src="' + vw.src + '"' + (vw.zoom > 1 ? ' style="width:' + (vw.zoom * 100) + '%"' : '') + '></div>') + '</div>'; }
   h += comButton();
   app.className = S.picking ? 'picking' : ''; document.body.classList.toggle('cyp-commenting', !!S.picking);
   var oldBar = app.querySelector('header.cyp-appbar');
+  /* a picture already drawn is moved to the new page, so it does not blink */
+  var pics = {}; Array.prototype.forEach.call(app.querySelectorAll('[data-pic][data-st=pic]'), function (el) { var k = el.dataset.pic + '|' + el.dataset.size; (pics[k] || (pics[k] = [])).push(el); });
   app.innerHTML = h;
+  Array.prototype.forEach.call(app.querySelectorAll('[data-pic][data-st=pic]'), function (el) { var o = pics[el.dataset.pic + '|' + el.dataset.size]; if (o && o.length) el.parentNode.replaceChild(o.shift(), el); });
   /* on the phone the row of the pages scrolls: the open one is always in view */
   var sn = app.querySelector('.fin-subtabs'), so = sn && sn.querySelector('[aria-current]'); if (so && sn.scrollWidth > sn.clientWidth) sn.scrollLeft = so.offsetLeft - sn.offsetLeft - (sn.clientWidth - so.offsetWidth) / 2;
   var newBar = app.querySelector('header.cyp-appbar');
@@ -4808,6 +4912,7 @@ function render0() {
   if (keep) { var el = document.getElementById(keep.id); if (el) { try { el.focus(); if (keep.s != null && el.setSelectionRange && /text|password|search|tel|url/.test(el.type)) el.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
   if (S.ui.keepScroll) { window.scrollTo(0, y); var s2 = app.querySelector('.cyp-sheet__body'); if (s2) s2.scrollTop = sy; } else window.scrollTo(0, 0);
   S.ui.keepScroll = true;
+  var vp1 = document.getElementById('viewer-pages'); if (vp1 && vp0) vp1.scrollTop = vy / Math.max(1, vp1.querySelectorAll('img').length) * vp1.scrollHeight;
 }
 /* ================= comments on the app: a button on every screen, also in the demo ================= */
 function comCan() { return !!S.cfg && (!!S.me || S.ui.screen === 'login'); }
@@ -5459,19 +5564,24 @@ var H = {
   modalBg: function (el, ev) { if (ev.target === el) H.closeModal(); },
   cancelReq: function (el) { var r = act('req_cancel', { id: el.dataset.id }); if (!r.ok) { S.ui.merr = errText(r.error); } render(); },
   seeFile: function (el) {
-    var id = el.dataset.id, v = S.ui.viewer = { src: '', zoom: 1, wait: 'Opening the document...' }; S.ui.keepScroll = true; render();
-    var b0 = document.getElementById('viewer-close'); if (b0) b0.focus();
+    var id = el.dataset.id, v = S.ui.viewer = { src: '', zoom: 1, wait: 'Opening the document...' }, d = DOCS[id];
     var put = function (o) { if (S.ui.viewer !== v) return; Object.keys(o).forEach(function (k) { v[k] = o[k]; }); S.ui.keepScroll = true; render(); };
-    if (id === 'pending') return put({ wait: 'The document is still on the phone of the person who added it, and it arrives here when that phone has internet.' });
-    call({ action: 'file_get', user: S.me.id, cred: S.cred, id: id }).then(function (res) {
-      if (res.ok && res.mime === 'application/pdf') { var bin = atob(res.b64), u8 = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k); put({ wait: '', pdf: URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })) }); }
-      else if (res.ok) put({ wait: '', src: 'data:' + res.mime + ';base64,' + res.b64 });
-      else put({ wait: 'The document was not found.' });
-    }).catch(function () { put({ wait: 'No internet: the document cannot be opened now.' }); });
+    var show = function (d) {
+      if (d.err) return put({ wait: d.err === 'none' ? DOCERR.none : 'No internet: the document cannot be opened now.' });
+      if (!d.pdf) return put({ wait: '', src: d.url });
+      if (!d.url) return put({ wait: '', pdf: d.pdf });
+      put({ wait: '', pdf: d.pdf, pages: [d.url], n: d.n, more: d.n > 1 });
+      if (d.n > 1) pdfPages(d.b64).then(function (P) { put({ pages: P, more: false }); }, function () { put({ more: false }); });
+    };
+    S.ui.keepScroll = true;
+    if (id === 'pending') put({ wait: 'The document is still on the phone of the person who added it, and it arrives here when that phone has internet.' });
+    else if (d && !d.p && !d.err) show(d);
+    else { render(); docGet(id).then(show); }
+    var b0 = document.getElementById('viewer-close'); if (b0) b0.focus();
   },
   viewOpen: function () { var x = S.ui.modal; if (!x || !x.img) return; S.ui.viewer = { src: x.img, zoom: 1 }; S.ui.keepScroll = true; render(); },
   viewZoom: function (el) { var v = S.ui.viewer; if (!v) return; v.zoom = Math.max(1, Math.min(5, v.zoom + Number(el.dataset.id))); S.ui.keepScroll = true; render(); },
-  viewClose: function () { if (S.ui.viewer && S.ui.viewer.pdf) try { URL.revokeObjectURL(S.ui.viewer.pdf); } catch (e) {} S.ui.viewer = null; S.ui.keepScroll = true; render(); },
+  viewClose: function () { S.ui.viewer = null; S.ui.keepScroll = true; render(); },
   mrIt: function (el) { var k = 'mrit_' + el.dataset.id, l = (S.ui.form[k] || []).slice(), i = Number(el.dataset.k), j = l.indexOf(i); if (el.checked && j < 0) l.push(i); if (!el.checked && j >= 0) l.splice(j, 1); S.ui.form[k] = l; },
   brought: function (el) { var r = act('rcpt_brought', { id: el.dataset.id, on: el.dataset.k !== 'off' }); S.ui.err = r.ok ? '' : errText(r.error); S.thanks = r.ok && el.dataset.k !== 'off' ? rcWho(finFind(V().requests, el.dataset.id)) + ' sees that the receipt has been brought.' : ''; S.ui.keepScroll = true; render(); },
   filedTick: function (el) { var r = act('filed', { id: el.dataset.id, what: el.dataset.k, on: !!el.checked, item: el.dataset.item != null ? Number(el.dataset.item) : null }); if (!r.ok) { if (S.ui.modal) S.ui.merr = errText(r.error); else S.notices.push(errText(r.error)); } S.ui.keepScroll = true; render(); },
@@ -5483,7 +5593,7 @@ var H = {
   dosPrint: function (el) { var v = finFind(V().vouchers || [], el.dataset.id); if (v) dosPrintAll([v]); },
   rcPart: function (el) { S.ui.form.rcPart = el.dataset.id; S.ui.keepScroll = true; render(); },
   whoMenu: function () { openModal({ type: 'who' }); },
-  sharedPc: function (el) { var on = !!el.checked; try { if (on) localStorage.setItem('fin-shared-pc', '1'); else localStorage.removeItem('fin-shared-pc'); } catch (e) {} if (on) KV.set('gsess', null); else gSave(); render(); },
+  sharedPc: function (el) { var on = !!el.checked; try { if (on) localStorage.setItem('fin-shared-pc', '1'); else localStorage.removeItem('fin-shared-pc'); } catch (e) {} if (on) { KV.set('gsess', null); docDrop(true); } else gSave(); render(); },
   planOpen: function () { go('plan'); },
   pOpen: function (el) { S.ui.form.pOpen = S.ui.form.pOpen === el.dataset.id ? '' : el.dataset.id; S.ui.keepScroll = true; render(); },
   planItem: function (key) { var p = key.split('|'), L = LINE[p[0]]; if (!L) return null; var list = planItems(p[1] + '-01', p[1] + '-31'); for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i]; return null; },
