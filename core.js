@@ -1093,8 +1093,23 @@ function finApply(db, u, op, nowIso, store, info) {
     var bb = { sections: d.sections }, be = finBudgetOk(bb); if (be) return fail('budget');
     if (!s.budgets) s.budgets = {};
     s.budgets[by] = { year: by, sections: d.sections, by: u.name, at: nowIso, file: finText(d.file, 80) };
+    /* the provision written in the file is newer than the one written in the app */
+    if (s.provs && s.provs[by]) d.sections.forEach(function (x) { if (x.lines.some(function (l) { return /-00$/.test(String(l[0])); })) delete s.provs[by][x.code]; });
     for (var bk in s.budgets) if (s.budgets.hasOwnProperty(bk) && Number(bk) < finYear(s)) delete s.budgets[bk];
     bump(s); audit('Budget written', by + ': ' + d.sections.length + ' sections');
+    return { ok: true };
+  }
+  /* beta 1.48 (Mauro, 23/12): each department of the budget has a provision line (code -00) for unplanned expenses, at K 0 until its amount is written */
+  if (t === 'prov_set') {
+    if (u.role !== 'director' && !u.admin) return fail('role');
+    var py = finYear(s), pk, pn = 0;
+    if (Number(d.year) !== py) return fail('year');
+    if (!d.amounts || typeof d.amounts !== 'object') return fail('fields');
+    for (pk in d.amounts) if (d.amounts.hasOwnProperty(pk)) { pn++; if (!/^[A-Z]{2,4}$/.test(pk) || typeof d.amounts[pk] !== 'number' || !(d.amounts[pk] >= 0) || d.amounts[pk] > 1e9) return fail('amount'); }
+    if (!pn || pn > 80) return fail('fields');
+    if (!s.provs) s.provs = {}; if (!s.provs[py]) s.provs[py] = {};
+    for (pk in d.amounts) if (d.amounts.hasOwnProperty(pk)) s.provs[py][pk] = Math.round(d.amounts[pk] * 100) / 100;
+    bump(s); audit('Provision written', py + ': ' + Object.keys(d.amounts).map(function (k) { return k + ' K' + d.amounts[k]; }).join(', '));
     return { ok: true };
   }
   /* closing the year: its figures are kept, the approved requests not paid go to the new year, the new budget opens */
@@ -1108,7 +1123,7 @@ function finApply(db, u, op, nowIso, store, info) {
     if (!s.closed) s.closed = {};
     s.closed[cy] = { year: cy, by: u.name, at: nowIso, report: d.report, carried: car.length };
     s.carried = car; s.year = cy + 1; s.countFrom = (cy + 1) + '-01-01';
-    delete s.budgets[cy];
+    delete s.budgets[cy]; if (s.provs) delete s.provs[cy];
     bump(s); audit('Year closed', cy + ': ' + car.length + ' approved requests not paid go to ' + (cy + 1));
     return { ok: true };
   }

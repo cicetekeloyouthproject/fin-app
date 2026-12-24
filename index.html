@@ -236,7 +236,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.47';
+var FIN_VERSION = 'beta 1.48';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -303,7 +303,7 @@ function useBudget(raw) {
   for (k in SEC) delete SEC[k]; for (k in LINE) delete LINE[k];
   (raw.sections || []).forEach(function (s0) {
     var s = { code: s0.code, name: SHOWN[s0.name] || s0.name, lines: [] }, tot = 0;
-    s.lines = s0.lines.map(function (l) { var o = { id: l[0], name: l[1], qty: l[2], unit: l[3], freq: l[4], total: l[5], act: l[6] || '', sec: s.code }; LINE[o.id] = o; tot += o.total; return o; });
+    s.lines = s0.lines.map(function (l) { var o = { id: l[0], name: l[1], qty: l[2], unit: l[3], freq: l[4], total: l[5], act: l[6] || '', sec: s.code }; if (/-00$/.test(o.id)) o.prov = true; LINE[o.id] = o; tot += o.total; return o; });
     s.total = tot; b.total += tot; SEC[s.code] = s; b.sections.push(s);
   });
   FIN_BUDGET = b; window.FIN_BUDGET = b;
@@ -311,11 +311,23 @@ function useBudget(raw) {
 }
 useBudget(BUD_FILE);
 /* at every screen: the open year and its budget, as the database has them */
+var PROV_NAME = 'Provision for unplanned expenses';
+function withProv(ub, pv) {
+  var o = JSON.parse(JSON.stringify(ub));
+  o.sections.forEach(function (sc) {
+    if (!sc.lines.length) return;
+    var code = String(sc.lines[0][0]).split('-')[0] + '-00', l = sc.lines.filter(function (x) { return x[0] === code; })[0];
+    if (!l) { l = [code, PROV_NAME, 0, 0, 0, 0]; sc.lines.push(l); }
+    if (pv && pv[sc.code] != null) { l[2] = l[3] = l[4] = 0; l[5] = pv[sc.code]; }
+  });
+  return o;
+}
 function budgetSync(st) {
-  var y = finYear(st), b = st && st.budgets && st.budgets[y], adds = ((st && st.lineAdds) || []).filter(function (a) { return a.year === y && !a.inBudget; }), key = y + '|' + (b ? b.at : 'file') + '|' + adds.length;
+  var y = finYear(st), b = st && st.budgets && st.budgets[y], adds = ((st && st.lineAdds) || []).filter(function (a) { return a.year === y && !a.inBudget; }), key = y + '|' + (b ? b.at : 'file') + '|' + adds.length + '|' + JSON.stringify((st && st.provs && st.provs[y]) || 0);
   if (key === BUD_KEY) return; BUD_KEY = key;
   var ub = b || (y === BUD_FILE.year ? BUD_FILE : { year: y, sections: [] });
-  if (adds.length) { ub = JSON.parse(JSON.stringify(ub)); adds.forEach(function (a) { var sc = ub.sections.filter(function (x) { return x.code === a.sec; })[0]; if (!sc) { sc = { code: a.sec, name: secName(a.sec), lines: [] }; ub.sections.push(sc); } if (!sc.lines.some(function (l) { return l[0] === a.code; })) sc.lines.push([a.code, a.name, 0, 0, 0, 0]); }); }
+  ub = withProv(ub, st && st.provs && st.provs[y]);
+  if (adds.length) { adds.forEach(function (a) { var sc = ub.sections.filter(function (x) { return x.code === a.sec; })[0]; if (!sc) { sc = { code: a.sec, name: secName(a.sec), lines: [] }; ub.sections.push(sc); } if (!sc.lines.some(function (l) { return l[0] === a.code; })) sc.lines.push([a.code, a.name, 0, 0, 0, 0]); }); }
   useBudget(ub);
 }
 /* departments that ask without a section of the budget of their own (Transport, Maintenance ...), and the two parts of the project */
@@ -772,8 +784,8 @@ function admGroups() {
 }
 /* food is bought several times in the month; every line of the Canteen asks the quantity */
 function foodTime(L) { return (L.sec === 'CAN' && !FOOD_NO.test(L.name)) || /^groceries$/i.test(L.name); }
-function foodDefault(L) { return L.sec === 'CAN' || /^groceries$/i.test(L.name); }
-function secQty(code) { var s = SEC[code]; if (!s) return false; var ls = s.lines.filter(function (l) { return !lineFixed(l); }); return ls.length > 0 && ls.every(lineFood); }
+function foodDefault(L) { return !L.prov && (L.sec === 'CAN' || /^groceries$/i.test(L.name)); }
+function secQty(code) { var s = SEC[code]; if (!s) return false; var ls = s.lines.filter(function (l) { return !lineFixed(l) && !l.prov; }); return ls.length > 0 && ls.every(lineFood); }
 function lineFood(L) { return !!L && !!planRule(L).food; }
 /* the form opened from one budget line: it asks the amount for a month */
 function isItemForm() { var f = S.ui.form; return !!f.month && !f.editId && !!LINE[f.line]; }
@@ -928,7 +940,7 @@ function nextYm(ym) { return finAddMonth(ym + '-01').slice(0, 7); }
 function planDefault(L) {
   var f = L.freq, months = [], when = 'w1', times = 1, prio = 'P2', i;
   var fixed = PLAN_FIXED.test(L.name);
-  if (!(L.total > 0)) return { months: [], when: 'w1', times: 1, amount: 0, prio: prio, fixed: fixed, food: foodDefault(L) };
+  if (!(L.total > 0) || L.prov) return { months: [], when: 'w1', times: 1, amount: 0, prio: prio, fixed: fixed, food: foodDefault(L) };
   if (f >= 12) {
     for (i = 1; i <= 12; i++) months.push(i); prio = 'P1';
     if (/salar|napsa|wage|coach/i.test(L.name)) when = 'w3';
@@ -1067,6 +1079,7 @@ function lineChart(L, mon, ref, a) {
   return '<svg class="fin-chart" viewBox="0 0 240 56" role="img" aria-label="' + esc(L.name) + ' by month: used and planned">' + out + '</svg>' +
     '<div class="fin-leg"><span><i class="fin-sw u"></i>Used</span>' + (a > 0 ? '<span><i class="fin-sw t"></i>This request</span>' : '') + (ms.some(function (m) { return m.pl > 0; }) ? '<span><i class="fin-sw p"></i>Planned</span>' : '') + '</div>';
 }
+function provNo(L) { return !!L.prov && !(L.total > 0); }
 function lineBox(lineId, amount, waiting, ref, selfId) {
   var L = LINE[lineId];
   if (lineId === 'none') return '<div class="cyp-banner cyp-banner--warn box warn">' + di('triangle-alert') + 'Not in the budget, so the Director sees this.</div>';
@@ -1078,15 +1091,16 @@ function lineBox(lineId, amount, waiting, ref, selfId) {
   var pt0 = linePlanText(L); if (pt0) h += '<div class="s">' + pt0 + '</div>';
   h += '<div class="fin-seg" aria-hidden="true">' + (pu > 0 ? '<i class="u" style="width:' + pu + '%"></i>' : '') + (pt > 0 ? '<i class="' + (left < 0 ? 'o' : 't') + '" style="width:' + pt + '%"></i>' : '') + '</div>';
   h += '<div class="fin-figs">' + fig('u', 'Used so far', money(used), L.total > 0 ? pct(used, L.total) + '%' : '') + (waiting ? fig('t', 'This request', a > 0 ? money(a) : '–', a > 0 && L.total > 0 ? pctText(a, L.total) : '') : '') +
-    fig('', waiting ? 'Left after it' : 'Left', left >= 0 ? money(left) : 'over ' + money(-left), L.total > 0 && left >= 0 ? pct(left, L.total) + '%' : '', left < 0) + '</div>';
+    fig('', waiting ? 'Left after it' : 'Left', provNo(L) ? '–' : left >= 0 ? money(left) : 'over ' + money(-left), L.total > 0 && left >= 0 ? pct(left, L.total) + '%' : '', left < 0 && !provNo(L)) + '</div>';
   h += '<div class="s" id="lb-times-' + esc(lineId) + '">' + (m.asked ? 'Asked ' + plural(m.asked, 'time', 'times') + ' before: ' + [m.ok + ' approved', m.no ? m.no + ' not approved' : '', m.open ? m.open + ' still open' : ''].filter(Boolean).join(', ') + ' · paid ' + plural(m.paidN, 'time', 'times') : 'Never asked before') + '</div>';
   h += lineChart(L, m.mon, ref, a);
-  if (m.pend > 0) { var lp = r2(left - m.pend); h += '<div class="s num">Other requests waiting for a decision: ' + money(m.pend) + (lp < 0 ? ' · <span class="cyp-text-danger b">over by ' + money(-lp) + ' if all approved</span>' : '') + '</div>'; }
+  if (m.pend > 0) { var lp = r2(left - m.pend); h += '<div class="s num">Other requests waiting for a decision: ' + money(m.pend) + (lp < 0 && !provNo(L) ? ' · <span class="cyp-text-danger b">over by ' + money(-lp) + ' if all approved</span>' : '') + '</div>'; }
   if (waiting && L.unit > 0 && L.qty === 1 && L.freq > 1 && amount > L.unit) h += '<div class="s num">' + money(r2(amount - L.unit)) + ' more than ' + (L.freq >= 12 ? 'one month' : 'one time') + ' in the budget (' + money(L.unit) + ').</div>';
   if (waiting && L.unit > 0 && L.qty === 1 && L.freq > 1 && m.ok + (a > 0 ? 1 : 0) > L.freq) h += '<div class="s b">More times than in the budget (' + L.freq + ').</div>';
   if (g >= 0.08 && L.total > 0 && used > 0) { var est = Math.round(used / g); h += '<div class="s num">At this pace: ' + money(est) + ' in the year, ' + pct(est, L.total) + '% of the budget.</div>'; }
   if (lm.sum > 0) h += '<div class="s num">Month before, ' + ymText(lm.ym) + ': ' + money(lm.sum) + (lm.any ? (lm.back >= 0 ? ', not spent ' + money(lm.back) : ', ' + money(-lm.back) + ' more than given') : '') + '.</div>';
-  if (L.total === 0) h += '<div class="cyp-text-danger bad">This line has no money in the budget.</div>';
+  if (provNo(L)) h += '<div class="s">The amount of this provision is not written yet.</div>';
+  else if (L.total === 0) h += '<div class="cyp-text-danger bad">This line has no money in the budget.</div>';
   return h + '</div>';
 }
 var PILL = { 'Review': ['Waiting for the review', ''], 'Waiting': ['Waiting for the Director', ''], 'Approved': ['Approved', 'ok'], 'Next week': ['Moved to next week', 'warn'], 'To revise': ['To revise', 'warn'], 'Not approved': ['Not approved', 'off'], 'Paid': ['Paid', 'ok'], 'Cancelled': ['Cancelled', 'off'] };
@@ -1910,7 +1924,7 @@ function revActSelect(r, i, val) {
 function revBudget(r, f, rec) {
   var B = budRows(), m = {}, order = [];
   r.items.forEach(function (it, i) { var l = f['rl' + i]; if (!l) return; if (!(l in m)) { m[l] = 0; order.push(l); } m[l] += rec ? rec[i].amount : it.amount; });
-  return order.map(function (l) { var L = LINE[l], y = L ? lineMoney(l, r.id) : { paid: 0, com: 0, pend: 0 }, b = L ? L.total : 0, na = !!L && SEC[L.sec] && !(SEC[L.sec].total > 0); if (na) return { line: l, name: L.name, budget: 0, paid: r2(y.paid), com: r2(y.com), pend: r2(y.pend), mine: r2(m[l]), left: 0, noAmt: true }; return { line: l, name: L ? L.name : l === '__new' ? 'New budget line' : 'Not in the budget', budget: b, paid: r2(y.paid), com: r2(y.com), pend: r2(y.pend), mine: r2(m[l]), left: r2(b - y.paid - y.com - y.pend - m[l]) }; });
+  return order.map(function (l) { var L = LINE[l], y = L ? lineMoney(l, r.id) : { paid: 0, com: 0, pend: 0 }, b = L ? L.total : 0, na = !!L && SEC[L.sec] && (!(SEC[L.sec].total > 0) || (!!L.prov && !(L.total > 0))); if (na) return { line: l, name: L.name, budget: 0, paid: r2(y.paid), com: r2(y.com), pend: r2(y.pend), mine: r2(m[l]), left: 0, noAmt: true }; return { line: l, name: L ? L.name : l === '__new' ? 'New budget line' : 'Not in the budget', budget: b, paid: r2(y.paid), com: r2(y.com), pend: r2(y.pend), mine: r2(m[l]), left: r2(b - y.paid - y.com - y.pend - m[l]) }; });
 }
 function justWhy(r, f, rec, bud) {
   var w = [], tot = rec ? r2(rec.reduce(function (n, x) { return n + x.amount; }, 0)) : r.amount;
@@ -2369,11 +2383,12 @@ function monthWeeks(ym) { var b = monthOf(ym), out = [], wk = finWeekKey(b.from)
 /* the requests still to decide this week, reviewed: the social part, or the commercial one */
 function decList(part) { return weekWaiting().filter(function (r) { return finPart(r.section) === (part || 'S'); }).sort(byPrio); }
 function budStatus(r) {
-  var bad = 0, out = 0, map = {};
+  var bad = 0, out = 0, prv = 0, map = {};
   shares(r, recOf(r)).forEach(function (x) { map[x.line] = (map[x.line] || 0) + x.amount; });
-  Object.keys(map).forEach(function (l) { var L = LINE[l]; if (!L) { out += map[l]; return; } var left = L.total - lineUse(l).used; if (map[l] > left + 0.005) bad += map[l] - Math.max(0, left); });
+  Object.keys(map).forEach(function (l) { var L = LINE[l]; if (!L) { out += map[l]; return; } if (provNo(L)) { prv += map[l]; return; } var left = L.total - lineUse(l).used; if (map[l] > left + 0.005) bad += map[l] - Math.max(0, left); });
   if (bad > 0) return '<span class="cyp-text-danger b">Over by ' + kw(r2(bad)) + '</span>';
   if (out > 0) return '<span class="cyp-text-warn b">Not in the budget</span>';
+  if (prv > 0) return '<span class="cyp-text-warn b">Provision, no amount yet</span>';
   return 'Within';
 }
 /* the account is not written on the single request (Mauro, 2/12): the balances stay by account */
@@ -3140,9 +3155,11 @@ function budCells(b, x) { if (b == null) return '<td class="num">–</td><td cla
 function budHead(first) { return '<thead><tr><th scope="col">' + first + '</th><th scope="col" class="num">Budget</th><th scope="col" class="num">Paid</th><th scope="col" class="num">Approved, not paid</th><th scope="col" class="num">Left</th><th scope="col" class="num">Waiting for a decision</th><th scope="col" class="num">Left if approved</th><th class="cyp-table__go"><span class="fin-sr">Open</span></th></tr></thead>'; }
 function budKey() { return '<div class="cyp-note" id="bud-key"><div class="b">How to read the table</div><div class="s">Left = Budget − Paid − Approved, not paid: the money of the budget not used yet.</div><div class="s">Waiting for a decision: reviewed requests the Director has not decided yet. They are not taken off Left.</div><div class="s">Left if approved = Left − Waiting for a decision.</div></div>'; }
 function secSum(sc, B) { var x = { paid: 0, com: 0, pend: 0 }; sc.lines.forEach(function (l) { var y = B.L[l.id]; if (y) { x.paid += y.paid; x.com += y.com; x.pend += y.pend; } }); return x; }
+function provOf(sc) { return sc.lines.filter(function (l) { return l.prov; })[0]; }
+function provSecs(part) { return FIN_BUDGET.sections.filter(function (sc) { return (finPart(sc.code) === 'C') === (part === 'C') && !!provOf(sc); }); }
 function scrBud() {
   if (curPart() === 'C') return scrBudC();
-  var B = budRows(), tot = { paid: 0, com: 0, pend: 0 }, h = '<main><h1>Budget monitoring</h1>' + partBar() + '<div class="btns"><button type="button" class="cyp-btn btn fin-wauto" id="bud-bars" data-a="budget">' + di('bar-chart-3') + 'As bars, line by line</button></div><div class="s m">Budget ' + FIN_BUDGET.year + ', counted from ' + day(B.cf) + ' · in Kwacha</div>';
+  var B = budRows(), tot = { paid: 0, com: 0, pend: 0 }, h = '<main><h1>Budget monitoring</h1>' + partBar() + '<div class="btns"><button type="button" class="cyp-btn btn fin-wauto" id="bud-bars" data-a="budget">' + di('bar-chart-3') + 'As bars, line by line</button></div>' + (S.ui.msg ? '<div class="cyp-banner cyp-banner--ok box ok" role="status">' + di('circle-check') + esc(S.ui.msg) + '</div>' : '') + (yrDir() ? '<div class="btns"><button type="button" class="cyp-btn btn fin-wauto" id="bud-prov" data-a="provOpen">Write the provisions</button></div>' : '') + '<div class="s m">Budget ' + FIN_BUDGET.year + ', counted from ' + day(B.cf) + ' · in Kwacha</div>';
   h += '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="bud-secs">' + budHead('Section') + '<tbody>';
   var socB = 0; FIN_BUDGET.sections.filter(function (sc) { return finPart(sc.code) !== 'C'; }).forEach(function (sc) {
     socB += sc.total; var x = secSum(sc, B); tot.paid += x.paid; tot.com += x.com; tot.pend += x.pend;
@@ -3156,7 +3173,7 @@ function scrBud() {
 /* the commercial part has no budget yet: what was paid, approved and waits, by category */
 function scrBudC() {
   var acct = curAcct(), ids = acct ? [acct] : acctsOf('C'), v = V(), cf = v.settings.countFrom, tot = { paid: 0, com: 0, pend: 0 };
-  var h = '<main><h1>Budget monitoring</h1>' + partBar() + '<div class="s m">' + (FIN_COM_CODES.some(function (c) { return !!SEC[c]; }) ? 'Budget ' + FIN_BUDGET.year + ' of the departments that have one' : 'No budget for the commercial part yet') + ' · counted from ' + day(cf) + ' · in Kwacha</div>';
+  var h = '<main><h1>Budget monitoring</h1>' + partBar() + (S.ui.msg ? '<div class="cyp-banner cyp-banner--ok box ok" role="status">' + di('circle-check') + esc(S.ui.msg) + '</div>' : '') + (yrDir() ? '<div class="btns"><button type="button" class="cyp-btn btn fin-wauto" id="bud-prov" data-a="provOpen">Write the provisions</button></div>' : '') + '<div class="s m">' + (FIN_COM_CODES.some(function (c) { return !!SEC[c]; }) ? 'Budget ' + FIN_BUDGET.year + ' of the departments that have one' : 'No budget for the commercial part yet') + ' · counted from ' + day(cf) + ' · in Kwacha</div>';
   h += '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="bud-com"><thead><tr><th scope="col">Category</th><th scope="col" class="num">Budget</th><th scope="col" class="num">Paid</th><th scope="col" class="num">Approved, not paid</th><th scope="col" class="num">Waiting for a decision</th></tr></thead><tbody>';
   ids.forEach(function (id) {
     var x = { paid: 0, com: 0, pend: 0 };
@@ -3328,6 +3345,7 @@ function scrPlan() {
   h += field('Section', 'pl-sec', '<select class="cyp-input in" id="pl-sec" data-f="pSec" data-r="1">' + options(FIN_BUDGET.sections.map(function (x) { return [x.code, x.name]; }), f.pSec) + '</select>');
   var rows = '';
   s.lines.forEach(function (L) {
+    if (L.prov) return;
     var r = planRule(L), n = r.months.length * (r.when === 'spread' ? r.times : 1), yr = n * r.amount; budget += L.total;
     if (!n || !r.amount) { none++; noneK += L.total; } else inPlan += yr;
     rows += '<div class="cyp-card card' + (can ? ' tap fin-link"' + lk('planEdit', L.id) : '"') + '><div class="row"><div class="b">' + esc(L.name) + '</div><div class="b num fin-amt">' + money(L.total) + (can ? goIcon() : '') + '</div></div><div class="s' + (!n || !r.amount ? ' b cyp-text-warn ask' : '') + '">' + esc(planText(r)) + (r.own ? ' · changed' : '') + '</div>' + (dmap[L.id] ? '<div class="s b" style="color:var(--warn)">Waiting for the Director: ' + esc(draftText(dmap[L.id])) + '</div>' : '') + '</div>';
@@ -3705,6 +3723,11 @@ function modal() {
       mField('Day of the statement', 'cc-day', 'day', 'date', 'max="' + today() + '"') + err +
       '<div class="btns"><button type="button" class="cyp-btn cyp-btn--primary btn pri" data-a="cashSave">Save</button>' + (alast ? '<button type="button" class="cyp-btn btn" id="cc-undo" data-a="cashUndo">Remove the last one</button>' : '') + (aline && canBal() ? '<button type="button" class="cyp-btn btn" id="cc-line" data-a="acctLineEdit" data-id="' + esc(aline.id) + '">Change the line</button>' : '') + close + '</div>';
     if (alog.length) h += '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="cc-log"><caption>Written before</caption><thead><tr><th scope="col">Day</th><th scope="col">By</th><th scope="col" class="num">Balance</th></tr></thead><tbody>' + alog.slice().reverse().slice(0, 12).map(function (y) { return '<tr><td>' + day(y.day) + '</td><td>' + esc(y.by) + '</td><td class="num">' + kw(y.amount) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+  if (x.type === 'prov') {
+    h += '<h1>Provisions ' + FIN_BUDGET.year + '</h1><div class="s">Money of each department for unplanned expenses, in Kwacha. It is added to the budget of the department.</div>' +
+      provSecs(x.part).map(function (sc) { return mField(esc(sc.name), 'pv-' + sc.code, 'pv' + sc.code, 'number', 'min="0" step="any" inputmode="decimal"'); }).join('') + err +
+      '<div class="btns"><button type="button" class="cyp-btn cyp-btn--primary btn pri" id="pv-save" data-a="provSave">Save</button>' + close + '</div>';
   }
   if (x.type === 'budsec') {
     var bs = SEC[x.id], BB = budRows();
@@ -5055,7 +5078,7 @@ function exportSheets() {
     out.push({ name: 'Planned', head: ['Week of', 'Date', 'Section', 'Budget line code', 'Budget line', 'Amount (K)', 'Priority', 'Status', 'Request'], rows: planItems(finAddDays(wk0, -14), finAddDays(wk0, 34)).filter(function (x) { return x.fixed || ms.indexOf(x.sec) < 0; }).map(function (x) { return [finWeekKey(x.date), x.date, secName(x.sec), x.line, x.name + (x.fixed ? ' (fixed)' : ''), x.amount, x.prio, x.req ? (PILL[x.req.status] || PILL.Waiting)[0] : 'Not asked', x.req ? x.req.no || '' : '']; }) });
     dl('Deadlines', v.deadlines.filter(function (x) { return !x.deleted && !x.asked; }));
   } else if (t === 'plan') {
-    out.push({ name: 'Spending plan', head: ['Section', 'Budget line code', 'Budget line', 'Budget (K)', 'Months', 'When in the month', 'Times in the month', 'Amount each time (K)', 'Year by the plan (K)', 'Priority', 'Changed', 'Fixed', 'Food'], rows: [].concat.apply([], FIN_BUDGET.sections.map(function (sx) { return SEC[sx.code].lines.map(function (L) { var r = planRule(L), tm = r.when === 'spread' ? r.times : 1; return [sx.name, L.id, L.name, L.total, r.months.map(function (mm) { return MO[mm - 1]; }).join(', '), r.when === 'spread' ? 'Several times' : 'Week ' + r.when.slice(1), tm, r.amount, r.months.length * tm * r.amount, r.prio, r.own ? 'Yes' : '', r.fixed ? 'Fixed' : '', r.food ? 'Food' : '']; }); })) });
+    out.push({ name: 'Spending plan', head: ['Section', 'Budget line code', 'Budget line', 'Budget (K)', 'Months', 'When in the month', 'Times in the month', 'Amount each time (K)', 'Year by the plan (K)', 'Priority', 'Changed', 'Fixed', 'Food'], rows: [].concat.apply([], FIN_BUDGET.sections.map(function (sx) { return SEC[sx.code].lines.filter(function (L) { return !L.prov; }).map(function (L) { var r = planRule(L), tm = r.when === 'spread' ? r.times : 1; return [sx.name, L.id, L.name, L.total, r.months.map(function (mm) { return MO[mm - 1]; }).join(', '), r.when === 'spread' ? 'Several times' : 'Week ' + r.when.slice(1), tm, r.amount, r.months.length * tm * r.amount, r.prio, r.own ? 'Yes' : '', r.fixed ? 'Fixed' : '', r.food ? 'Food' : '']; }); })) });
   }
   else if (t === 'wkl') {
     out.push({ name: 'Monday list', head: ['No', 'Department', 'What', 'Budget line', 'Needed', 'Priority', 'Nature', 'Asked (K)', 'Recommended (K)', 'Saving (K)', 'Advice', 'Justification', 'Comments', 'Status'], rows: mondayList().sort(byPrio).map(function (r) { return [r.no || '', secName(r.section), r.what, lineCell(r), r.needed, r.prio || '', natureOf(r), askedOf(r), recOf(r), Math.round((askedOf(r) - recOf(r)) * 100) / 100, r.revRec === 'no' ? 'Do not approve' : r.revBy ? 'Approve' : '', r.revJust || '', r.revNote || '', statusText(r)]; }) });
@@ -5657,6 +5680,15 @@ var H = {
     render();
   },
   cashUndo: function () { var id = (S.ui.modal && S.ui.modal.id) || 'SOC', res = act('week_money', { kind: 'bank', acct: id, amount: null }); if (!res.ok) S.notices.push(errText(res.error)); else S.ui.modal = null; render(); },
+  provOpen: function () { var m = {}, part = curPart() === 'C' ? 'C' : 'S'; provSecs(part).forEach(function (sc) { m['pv' + sc.code] = String(provOf(sc).total); }); openModal({ type: 'prov', part: part }, m); },
+  provSave: function () {
+    var x = S.ui.modal, m = S.ui.m, a = {}, bad = '', n = 0;
+    provSecs(x.part).forEach(function (sc) { var t = String(m['pv' + sc.code] == null ? '' : m['pv' + sc.code]).trim(), v = t === '' ? 0 : Number(t); if (!(v >= 0) || v > 1e9) { bad = bad || sc.name; return; } if (r2(v) !== provOf(sc).total) { a[sc.code] = r2(v); n++; } });
+    if (bad) { S.ui.merr = 'Write a number for ' + bad + '.'; return render(); }
+    if (!n) { S.ui.modal = null; return render(); }
+    var r = act('prov_set', { year: FIN_BUDGET.year, amounts: a }); if (!r.ok) { S.ui.merr = errText(r.error); return render(); }
+    S.ui.modal = null; S.ui.msg = 'Provisions saved.'; S.ui.keepScroll = true; render();
+  },
   budSec: function (el) { openModal({ type: 'budsec', id: el.dataset.id }); },
   decideSave: function () { var x = S.ui.modal; if ((x.status === 'To revise' || x.status === 'Back' || x.status === 'Review') && !String(S.ui.m.note || '').trim()) { S.ui.merr = ERR.note; return render(); }
     if (x.status === 'Back') { var rb = act('req_review', { id: x.id, back: true, note: S.ui.m.note }); if (!rb.ok) { S.ui.merr = errText(rb.error); return render(); } S.ui.modal = null; S.ui.form = {}; S.ui.msg = 'Sent back.'; return render(); } var r = act('decide', { id: x.id, status: x.status, note: S.ui.m.note || '' }); if (!r.ok) { S.ui.merr = errText(r.error); } else S.ui.modal = null; render(); },
