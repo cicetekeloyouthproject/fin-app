@@ -238,7 +238,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.57';
+var FIN_VERSION = 'beta 1.57.1';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -512,15 +512,21 @@ function gsiDraw() {
     var e2 = document.getElementById('g-btn'); if (e2) google.accounts.id.renderButton(e2, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', width: Math.min(320, e2.clientWidth || 300) });
   }).catch(function () { var e3 = document.getElementById('g-btn'); if (e3) e3.innerHTML = '<div class="cyp-banner cyp-banner--warn box warn">No internet. Signing in with Google needs internet.</div>'; });
 }
+/* a network without internet gives no answer and no error: the call is left, and tried again later. A change sent twice counts once */
+function dbFetch(url, req) {
+  var ac = window.AbortController ? new AbortController() : null, t = ac ? setTimeout(function () { ac.abort(); }, req.ops && req.ops.length ? 120000 : 40000) : 0;
+  var o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow' }; if (ac) o.signal = ac.signal;
+  return fetch(url, o).then(function (r) { return r.json(); }).then(function (x) { clearTimeout(t); return x; }, function (e) { clearTimeout(t); throw e; });
+}
 function call(req) {
   req.key = S.cfg.key;
   if (S.asId && S.me && req.user === S.asId) req.as = S.asId;
   if (S.cfg.mode !== 'shared') { try { return Promise.resolve(clone(finHandle(req, localStore))); } catch (e) { return Promise.reject(e); } }
   var url = S.cfg.url;
-  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow' }).then(function (r) { return r.json(); }).then(function (res) {
+  return dbFetch(url, req).then(function (res) {
     if (!res || res.error !== 'moved' || !moveOk(url, res.url) || S.cfg.url !== url) return res;
     moveTo(res.url);
-    return fetch(res.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow' }).then(function (r) { return r.json(); });
+    return dbFetch(res.url, req);
   });
 }
 /* beta 1.33: the database moved to the project's Google account. Only a web app of Google is taken (or the same host, for the tests) */
@@ -944,16 +950,10 @@ function formMonth(prev) {
   f.what = L.name + ', ' + ymText(f.month); f.planAmt = amt; f.needed = g && g.first ? g.first : f.month + '-01'; f.plan = L.id + '|' + f.month + '|m'; f.cMonth = f.month;
 }
 /* with the review, who asks says what is needed and the reviewer gives the budget line; requests from the plan keep their line */
-function revTo(f) { var t = !f.emg && f.toSec === f.section ? f.to || '' : ''; try { localStorage.setItem(revKey(f.section), t); } catch (e) {} return t; }
-function revKey(sec) { return 'fin-lastrev:' + (S.me ? S.me.id : '') + ':' + (finEdu(sec) ? 'E' : 'O'); }
 function revPickHtml(f) {
   if (!f.section || f.emg || !plainAsk()) return '';
   var rc = finRevChoices(V().users, S.me, f.section); if (!rc.length) return '';
-  var tk = tickOf(f), fl = factList(f.section), fh = !fl.length ? '' : field('Is it for one of these?', 'rq-fact', '<select class="cyp-input in" id="rq-fact" data-f="fact" data-r="1">' + options([['', 'No, something else']].concat(fl.map(function (x) { return [x.k, x.n]; })), f.fact || '') + '</select>');
-  if (f.toSec !== f.section) { var lv = ''; try { lv = tk ? '' : localStorage.getItem(revKey(f.section)) || ''; } catch (e) {} f.to = rc.some(function (x) { return x.id === lv; }) ? lv : ''; f.toSec = f.section; }
-  if (f.to && !rc.some(function (x) { return x.id === f.to; })) f.to = '';
-  var edu = finEdu(f.section) && !finIsEduRev(S.me);
-  return fh + field('Who reviews this?', 'rq-to', '<select class="cyp-input in" id="rq-to" data-f="to">' + options([['', tk ? tk.name : edu ? 'The education reviewer' : 'The usual reviewer']].concat(rc.filter(function (x) { return !tk || tk.ids.length > 1 || tk.ids[0] !== x.id; }).map(function (x) { return [x.id, x.name + (x.title ? ', ' + x.title : '')]; })), f.to || '') + '</select>', tk ? '' : edu ? 'Education requests go first to the education reviewers.' : 'The app keeps the last one you chose.');
+  var fl = factList(f.section); return !fl.length ? '' : field('Is it for one of these?', 'rq-fact', '<select class="cyp-input in" id="rq-fact" data-f="fact" data-r="1">' + options([['', 'No, something else']].concat(fl.map(function (x) { return [x.k, x.n]; })), f.fact || '') + '</select>');
 }
 function plainAsk() { var f = S.ui.form; return reviewOn() && !f.emg && (!finFinal(S.me, f.section) || !!finRoute(V().users, S.me, f.section)) && !f.plan && !f.deadline && !f.month; }
 function partNamesAll(pt) { return V().users.filter(function (x) { return x.active !== false && x.role === 'accountant' && finRevParts(x).indexOf(pt) >= 0; }).map(function (x) { return x.name; }); }
@@ -1780,7 +1780,7 @@ function draftSend(id) {
 /* the window to choose which items go together, for which department, paid how */
 function splitHtml(x, m, err, close) {
   var r = x.rev ? finFind(V().requests, x.id) : null, L = x.rev ? (r ? r.items : []) : formItems(), n = L.filter(function (it, i) { return !!m['s' + i]; }).length;
-  var secs = x.rev ? DEPT_CODES : askSections();
+  var secs = x.rev ? DEPT_CODES.filter(deptOk) : askSections();
   return '<h1>Move to its own request</h1><div class="s">Tick the items that go together in the new request.</div>' +
     '<div class="cyp-field field" id="sp-items"><div class="cyp-checklist cyp-checklist__rows checks">' + L.map(function (it, i) { return '<label><input type="checkbox" id="sp-i' + i + '" data-m="s' + i + '" data-r="1"' + (m['s' + i] ? ' checked' : '') + '>' + (i + 1) + '. ' + esc(it.what || 'Item ' + (i + 1)) + ' · ' + money(r2((Number(it.qty) || 0) * (Number(it.price) || 0))) + '</label>'; }).join('') + '</div></div>' +
     '<div class="cyp-field field"><label for="sp-sec">Department</label><select class="cyp-input in" id="sp-sec" data-m="sec">' + options(secs.map(function (c) { return [c, secName(c)]; }), m.sec) + '</select></div>' +
@@ -3758,7 +3758,7 @@ function scrPeople() {
     h += '<h2 class="heading-3 fin-group" id="pg-' + g[0] + '">' + g[1] + ' <span class="s m">· ' + g[2] + ' · ' + L.length + '</span></h2><div class="fin-plist">' + L.map(line).join('') + '</div>' + (g[0] === 'accountant' ? '@@DEPTS@@' : '');
   });
   var deptsH = !reviewOn() ? '' : '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="pp-depts"><thead><tr><th scope="col">Department</th><th scope="col">Reviewed by, before the Director</th></tr></thead><tbody>' +
-    DEPT_CODES.map(function (c) { var w = dpOwn(c, '', 'E').length || dpOwn(c, '', 'F').length; return '<tr><td>' + esc(secName(c)) + (finPart(c) === 'C' ? ' <span class="s m">· commercial</span>' : '') + '</td><td class="fin-txt">' + (w ? '<b>' + esc(dpText(c)) + '</b>' : esc(dpText(c)) + ' <span class="s m">· by default</span>') + '</td></tr>'; }).join('') + '</tbody></table></div><div class="s m">To change it: Settings, Departments and reviewers. By default: education to the education reviewer, then the social one; the others to the social reviewer. A reviewer never reviews his own request.</div>';
+    DEPT_CODES.filter(function (c) { return !finOldDept(c); }).map(function (c) { var w = dpOwn(c, '', 'E').length || dpOwn(c, '', 'F').length; return '<tr><td>' + esc(secName(c)) + (finPart(c) === 'C' ? ' <span class="s m">· commercial</span>' : '') + '</td><td class="fin-txt">' + (w ? '<b>' + esc(dpText(c)) + '</b>' : esc(dpText(c)) + ' <span class="s m">· by default</span>') + '</td></tr>'; }).join('') + '</tbody></table></div><div class="s m">To change it: Settings, Departments and reviewers. By default: education to the education reviewer, then the social one; the others to the social reviewer. A reviewer never reviews his own request.</div>';
   var dfold = deptsH ? '<div id="pg-depts">' + foldAll('pp-depts', 'Who reviews each department', deptsH, '') + '</div>' : '';
   var dfold = deptsH ? '<div id="pg-depts">' + foldAll('pp-depts', 'Who reviews each department', deptsH, '') + '</div>' : '';
   h = h.indexOf('@@DEPTS@@') >= 0 ? h.replace('@@DEPTS@@', dfold) : h + dfold;
@@ -3799,7 +3799,7 @@ function personForm(x, m, err, close) {
       '<div class="cyp-field field"><label for="pe-role">Role</label><select class="cyp-input in" id="pe-role" data-m="role" data-r="1">' + options([['head', 'Collector of requisitions'], ['accountant', 'Reviewer'], ['director', 'Director'], ['vouchers', 'Payment vouchers'], ['viewer', 'Administration (looks at everything)']], m.role === 'admin' ? 'viewer' : m.role || 'head') + '</select></div>' +
       '<div class="cyp-field field" id="pe-access"><div class="lab">Access</div><div class="cyp-checklist cyp-checklist__rows checks"><label><input type="checkbox" id="pe-site" data-m="admin"' + (m.admin || m.role === 'admin' ? ' checked' : '') + (x.id && x.id === S.me.id ? ' disabled' : '') + '>Site admin: changes people, roles and rules</label></div>' + (x.id && x.id === S.me.id ? '<span class="cyp-field__help">You cannot take off your own access.</span>' : '') + '</div>' +
       '<details class="cyp-field field" id="pe-money"' + (m.bankGo || m.transfers || m.stmt || m.acctSee ? ' open' : '') + '><summary class="lab">Money</summary><div class="cyp-checklist cyp-checklist__rows checks">' + (m.role === 'accountant' || m.role === 'director' ? '<label><input type="checkbox" id="pe-acct" data-m="acctSee"' + (m.acctSee ? ' checked' : '') + '>Sees the account balances</label>' : '') + '<label><input type="checkbox" id="pe-bank" data-m="bankGo"' + (m.bankGo ? ' checked' : '') + '>Goes to the bank: takes money out and puts money in</label><label><input type="checkbox" id="pe-trf" data-m="transfers"' + (m.transfers ? ' checked' : '') + '>Writes the bank transfers with the proof of payment</label><label><input type="checkbox" id="pe-stmt" data-m="stmt"' + (m.stmt ? ' checked' : '') + '>Writes the bank statements, first thing on Monday (From the bank)</label></div></details>' +
-      (deptsOn() && (m.role === 'head' || !m.role) ? '<div class="cyp-field field"><div class="lab">Departments this person asks for</div><div class="cyp-checklist cyp-checklist__rows checks">' + DEPT_CODES.map(function (c) { return '<label><input type="checkbox" data-sec="' + c + '"' + ((m.sections || []).indexOf(c) >= 0 ? ' checked' : '') + '>' + esc(secName(c)) + (finPart(c) === 'C' ? ' (commercial)' : '') + '</label>'; }).join('') + '</div></div>' : '') +
+      (deptsOn() && (m.role === 'head' || !m.role) ? '<div class="cyp-field field"><div class="lab">Departments this person asks for</div><div class="cyp-checklist cyp-checklist__rows checks">' + DEPT_CODES.filter(function (c) { return !finOldDept(c) || (m.sections || []).indexOf(c) >= 0; }).map(function (c) { return '<label><input type="checkbox" data-sec="' + c + '"' + ((m.sections || []).indexOf(c) >= 0 ? ' checked' : '') + '>' + esc(secName(c)) + (finPart(c) === 'C' ? ' (commercial)' : '') + '</label>'; }).join('') + '</div></div>' : '') +
       (m.role === 'accountant' ? '<div class="cyp-field field" id="pe-revs"><div class="lab">What this reviewer does</div><span class="cyp-field__help">Who asks chooses the reviewer. With nothing ticked the person reviews what is sent to them and sends it on to a finance reviewer.</span><div class="cyp-checklist cyp-checklist__rows checks"><label><input type="checkbox" data-rev="E"' + ((m.reviews || []).indexOf('E') >= 0 ? ' checked' : '') + '>Education reviewer: education requests come here first</label><label><input type="checkbox" data-rev="S"' + ((m.reviews || []).indexOf('S') >= 0 ? ' checked' : '') + '>Social and commercial reviewer: sends to the Director</label><label><input type="checkbox" data-rev="C"' + ((m.reviews || []).indexOf('C') >= 0 ? ' checked' : '') + '>Commercial reviewer: sends to the Director, nothing of the social part</label></div></div>' +
         '<div class="cyp-field field" id="pe-dep"><div class="lab">Approves when the Director is away</div><div class="cyp-checklist cyp-checklist--two"><div class="cyp-checklist__rows">' + DEPT_CODES.filter(function (c) { return finPart(c) === 'C' && !finOldDept(c); }).map(function (c) { return '<label><input type="checkbox" data-dep="' + c + '"' + ((m.depDir || []).indexOf(c) >= 0 ? ' checked' : '') + '>' + esc(secName(c)) + '</label>'; }).join('') + '</div></div><span class="cyp-field__help">Never a request this person asked or reviewed.</span></div>' : '') +
       (m.role === 'accountant' ? '<div class="s m" id="pe-depts">The departments this person reviews: Settings, Departments and reviewers.</div>' : '') +
@@ -5270,7 +5270,7 @@ function dpCode(name) {
 /* what a request is for, when some lines of its department have another reviewer */
 function factList(code) { var A = ((V().settings.revMap || {})[code] || {}).acts || {}; return Object.keys(A).map(function (k) { return { k: k, p: A[k].p || '', n: A[k].n || k }; }).sort(function (a, b) { return a.n < b.n ? -1 : 1; }); }
 function factOf(f) { return f.emg ? null : factList(f.section).filter(function (x) { return x.k === f.fact; })[0] || null; }
-function tickOf(f) { var w = finRoute(V().users, S.me, f.section), l = w ? finTickPlan(V().settings, V().users, S.me, f.section, factOf(f), w).who : []; return l.length ? { ids: l.map(function (x) { return x.id; }), name: l.map(function (x) { return x.name; }).join(' or ') } : null; }
+
 /* Budget: the pages about money, for the Director, the viewer and the reviewers */
 function scrBudHub() {
   var me = S.me, k = kind(), b = function (id, a, data, icon, label) { return '<button type="button" class="cyp-btn btn user" id="' + id + '" data-a="' + a + '"' + (data ? ' data-id="' + data + '"' : '') + '>' + di(icon) + '<span class="fin-grow">' + label + '</span>' + goIcon() + '</button>'; };
@@ -5505,10 +5505,32 @@ function hello() {
     return res;
   }).catch(function () { S.online = false; return null; });
 }
+/* who is signed in on this device, from what the device keeps */
+function keptUser() {
+  if (S.cfg.mode !== 'shared' || !S.users.length || S.gPend) return Promise.resolve(null);
+  var ses = null; try { ses = JSON.parse(sessionStorage.getItem('fin-session') || 'null'); } catch (e) {}
+  var u = ses ? finFind(S.users, ses.id) : null; if (u) return KV.get('gclient').then(function (gc) { S.gClient = gc || ''; return { u: u, cred: ses.cred }; });
+  return Promise.all([KV.get('gclient'), KV.get('gsess')]).then(function (a) {
+    S.gClient = a[0] || ''; var gs = a[1]; u = !sharedPc() && gs && gs.until > Date.now() && gOn() ? finFind(S.users, gs.id) : null;
+    return u ? { u: u, cred: gs.cred } : null;
+  }).catch(function () { return null; });
+}
+/* the names for the sign-in: the ones kept here after 3 seconds, the new ones when they come */
+function helloSoon() {
+  var late = false, h = hello(); if (S.cfg.mode !== 'shared' || !S.users.length || S.gPend) return h;
+  h.then(function () { if (late && S.ui.screen === 'login' && !S.me && !S.ui.who && !/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) render(); });
+  return Promise.race([h, new Promise(function (ok) { setTimeout(function () { late = true; ok(null); }, 3000); })]);
+}
 function startWith(cfg) {
   S.cfg = cfg; KV.set('cfg', cfg); carryLink();
   if (cfg.mode === 'shared') { S.shared = { url: cfg.url, key: cfg.key }; KV.set('shared', S.shared); sendDemoComments(); }
-  return hello().then(function (res) {
+  return keptUser().then(function (k) {
+    if (!k) return startAsk();
+    return enter(k.u, k.cred).then(function (r) { if (S.cfg.mode === 'shared' && S.online) call({ action: 'hello' }).then(function (h) { if (h.ok) { S.gClient = h.signin === 'google' ? h.client || '' : ''; KV.set('gclient', S.gClient); } }).catch(function () {}); return r; });
+  });
+}
+function startAsk() {
+  return helloSoon().then(function (res) {
     S.ui.screen = res && res.ok && res.empty ? 'first' : 'login'; S.ui.form = {}; S.ui.err = ''; S.ui.stream = ''; S.ui.hits = null; S.ui.creds = null;
     var gp = S.gPend, gl = gp ? gp.ids.filter(function (id) { return !!finFind(S.users, id); }) : []; S.gPend = null;
     if (gl.length && S.ui.screen === 'login') {
@@ -5985,8 +6007,8 @@ var H = {
       else if (fd) { fd.price = Rx(fd.price); amount = Math.round(fd.qty * fd.price * 100) / 100; } else amount = Rx(amount);
       if (parts) parts = splitParts(amount, parts.map(function (x) { return x.date; }));
     }
-    var res = again ? act('req_edit', { id: f.editId, to: revTo(f), forAct: factOf(f), section: f.section, what: title, amount: amount, line: f.line, lineName: lname, prio: f.prio, needed: f.needed, ends: f.ends || '', pay: f.pay, food: fd, parts: parts, items: items, people: ppl, reason: f.reason || '', why: f.why || '', purpose: askWhy() ? f.purpose || '' : undefined, supplier: f.supplier || '', friday: !!f.friday, salary: ptEd && ptEd.draft ? !!f.salary : undefined, cur: curX.cur, curAmount: curX.curAmount, rate: curX.rate, planned: askWhy() ? f.planned || '' : undefined, photo: f.photo || null })
-      : act('req_new', { id: rid, to: revTo(f), forAct: factOf(f), now: !!f.emg, behalf: f.behalf || '', section: f.section, what: title, amount: amount, line: f.line, lineName: lname, prio: f.prio, needed: f.needed, ends: f.ends || '', pay: f.pay, food: fd, parts: parts, items: items, people: ppl, reason: f.reason || '', why: f.why || '', purpose: askWhy() ? f.purpose || '' : '', planned: askWhy() ? f.planned || '' : (f.plan || isItemForm() ? 'yes' : ''), deadline: f.deadline || '', plan: f.plan || '', photo: f.photo || null, salary: !!f.salary, created: today(), supplier: f.supplier || '', friday: !!f.friday, cur: curX.cur, curAmount: curX.curAmount, rate: curX.rate });
+    var res = again ? act('req_edit', { id: f.editId, forAct: factOf(f), section: f.section, what: title, amount: amount, line: f.line, lineName: lname, prio: f.prio, needed: f.needed, ends: f.ends || '', pay: f.pay, food: fd, parts: parts, items: items, people: ppl, reason: f.reason || '', why: f.why || '', purpose: askWhy() ? f.purpose || '' : undefined, supplier: f.supplier || '', friday: !!f.friday, salary: ptEd && ptEd.draft ? !!f.salary : undefined, cur: curX.cur, curAmount: curX.curAmount, rate: curX.rate, planned: askWhy() ? f.planned || '' : undefined, photo: f.photo || null })
+      : act('req_new', { id: rid, forAct: factOf(f), now: !!f.emg, behalf: f.behalf || '', section: f.section, what: title, amount: amount, line: f.line, lineName: lname, prio: f.prio, needed: f.needed, ends: f.ends || '', pay: f.pay, food: fd, parts: parts, items: items, people: ppl, reason: f.reason || '', why: f.why || '', purpose: askWhy() ? f.purpose || '' : '', planned: askWhy() ? f.planned || '' : (f.plan || isItemForm() ? 'yes' : ''), deadline: f.deadline || '', plan: f.plan || '', photo: f.photo || null, salary: !!f.salary, created: today(), supplier: f.supplier || '', friday: !!f.friday, cur: curX.cur, curAmount: curX.curAmount, rate: curX.rate });
     if (!res.ok) { S.ui.err = errText(res.error); return render(); }
     if (ptEd && ptEd.draft) again = false;
     var wasEmg = !!f.emg; S.ui.form = {};
@@ -6026,7 +6048,7 @@ var H = {
     if (mv.some(function (it) { return !String(it.what).trim(); })) return stop('Write what the item is first.');
     if (!f.editId) { var nid = uid(), dr = draftSend(nid); if (!dr.ok) return stop(errText(dr.error)); f.editId = nid; }
     var rs = act('req_split', { id: f.editId, newId: uid(), keep: kp, move: mv, section: m.sec, pay: m.pay }); if (!rs.ok) return stop(errText(rs.error));
-    var keep = {}; ['needed', 'ends', 'pay', 'prio', 'purpose', 'planned', 'supplier', 'friday', 'salary', 'to', 'toSec', 'photo', 'title'].forEach(function (q) { if (f[q] !== undefined && f[q] !== '') keep[q] = f[q]; });
+    var keep = {}; ['needed', 'ends', 'pay', 'prio', 'purpose', 'planned', 'supplier', 'friday', 'salary', 'photo', 'title'].forEach(function (q) { if (f[q] !== undefined && f[q] !== '') keep[q] = f[q]; });
     workDone(); H.reviseOpen({ dataset: { id: f.editId }, fresh: true }); Object.assign(S.ui.form, keep); workTyped(); S.ui.hist = (S.ui.hist || []).slice(0, -1);
     S.thanks = 'Moved. The new request is a draft in My requests.'; render();
   },
@@ -6870,6 +6892,14 @@ setInterval(workSave, 3000);
 window.addEventListener('pagehide', workSave);
 document.addEventListener('visibilitychange', function () { if (document.hidden) workSave(); });
 
+/* beta 1.57.1: the copy opens at once, a new version comes in the background. It is used now if the app has just opened and nobody touched it, or else at the next opening */
+function swStart() {
+  var had = !!navigator.serviceWorker.controller, t0 = Date.now(), used = false;
+  ['pointerdown', 'keydown'].forEach(function (k) { document.addEventListener(k, function () { used = true; }, { capture: true, once: true }); });
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) { had = true; return; } if (!used && Date.now() - t0 < 20000 && !S.ui.modal && !S.ui.gwait) { used = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+}
+
 /* ================= start ================= */
 (function boot() {
   render();
@@ -6891,7 +6921,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
     if (!cfg) { S.ui.screen = 'start'; return render(); }
     return startWith(cfg);
   });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} }
+  if ('serviceWorker' in navigator && location.protocol === 'https:') { try { swStart(); } catch (e) {} }
 })();
 </script>
 </body>

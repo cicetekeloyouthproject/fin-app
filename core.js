@@ -9,8 +9,9 @@ var FIN_ROLES = ['head', 'director', 'accountant', 'viewer', 'vouchers'];
 var FIN_TZ_MINUTES = 120; /* Zambia, UTC+2 */
 /* departments that ask but are not a section of the budget. The part says who reviews: S social (the Administrator), C commercial */
 var FIN_DEPTS = [['TRA', 'Transport', 'S'], ['MEW', 'Mechanics workshop', 'S'], ['MNT', 'Maintenance', 'S'], ['HRS', 'Human Resources', 'S'], ['MCP', 'Mary Christine', 'S'], ['HFH', 'Holy Family', 'S'],
-  /* beta 1.31: the other projects of APG23 in Ndola and Mansa (Vadia, 9/12; Elisabeth: all of the association but Rainbow). They use the social account until Mauro says otherwise */
-  ['HFS', 'Holy Family Special School', 'S'], ['OPP', 'Old People project', 'S'], ['APS', 'APJ23 Secretariat', 'S'], ['APA', 'APJ23 Administration', 'S'], ['DCL', 'Daisy Clement', 'S'], ['FAT', 'Fatima Home', 'S'], ['ABN', 'ABA Ndola', 'S'], ['ABM', 'ABA Mansa', 'S'], ['KBT', 'Kantu Bantungwa', 'S'],
+  /* beta 1.31: the other projects of APG23 in Ndola and Mansa (Vadia, 9/12; Elisabeth: all of the association but Rainbow). They use the social account until Mauro says otherwise.
+     beta 1.57.1 (Mauro, 28/12): eight of them are out of the app for now: without 'old' they are back */
+  ['HFS', 'Holy Family Special School', 'S'], ['OPP', 'Old People project', 'S', 'old'], ['APS', 'APJ23 Secretariat', 'S', 'old'], ['APA', 'APJ23 Administration', 'S', 'old'], ['DCL', 'Daisy Clement', 'S', 'old'], ['FAT', 'Fatima Home', 'S', 'old'], ['ABN', 'ABA Ndola', 'S', 'old'], ['ABM', 'ABA Mansa', 'S', 'old'], ['KBT', 'Kantu Bantungwa', 'S', 'old'],
   ['GIG', 'Gigi Bonta', 'C'], ['AGR', 'Agriculture', 'C'], ['IGA', 'IGA', 'C'], ['MML', 'Mealie Meal', 'C'], ['PIG', 'Piggery', 'C'],
   /* the two departments of before the accounts: the requests already made keep them, nobody chooses them for a new one */
   ['ELE', 'Electrical works', 'C', 'old'], ['CPP', 'Carpentry production', 'C', 'old']];
