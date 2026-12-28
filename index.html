@@ -238,7 +238,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.56';
+var FIN_VERSION = 'beta 1.57';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -571,6 +571,85 @@ var ERR = { dept_used: 'This department has a request, a bank balance or a budge
   reason: 'Say why it is an Emergency.', role: 'Your role cannot do this.', status: 'This request has changed in the meantime, so look at it again.', fields: 'Something is missing.', id: 'Not found.',
   pin: 'A PIN is needed.', email: 'One of the addresses is not complete. Put a comma between two addresses, 5 at most.', email_taken: 'Another person has one of these addresses.', as: 'Only the person can change this, not who entered as them.', signin: 'Sign in again with Google.', not_linked: 'This Gmail is not linked to a name.', last_admin: 'At least one administrator must stay.', photo: 'The photo could not be read.', server: 'The database had a problem, so try again.', note: 'Write what should change.', over: 'This is more than what is left to pay.', food: 'Write the people, the quantity, the price and what is left in the store.', split: 'These items cannot be moved. Leave at least one item in this request.', items: 'Check the items: each one needs what you need, a quantity and a unit cost.', comment: 'Write the comment.', full: 'There are too many comments, so tell the administrator.' };
 function errText(e) { return ERR[e] || ('Not accepted (' + e + ').'); }
+/* ---------- beta 1.57: what is being written stays on this device ---------- */
+/* S.work: last = the page as it was with something not sent yet; slots = a request (new), a change to one (edit:) and a review (rev:) left half way */
+S.work = { last: null, slots: {} }; S.workK = ''; S.workSig = '';
+var WORK_F = null, WORK_M = null, WORK_DAYS = 30;
+/* boxes that only search or choose what to see */
+var WORK_SEE = /^(fPart|fSec|fStatus|dPart|dSec|mDept|mMonth|mWhere|mbPart|mbShow|pSec|plAcct|q[A-Z]\w*|rc(Dep|Dos|Min|Mon|Sec|State|V|Way)|vl[A-Z]\w*|vq[A-Z]\w*|w[A-Z]\w*|bAcct|bOrder|cMonth|dpYear|yrFor|yrWord|asId|pin2?)$/;
+/* windows that are never kept: PIN, signature, deletions, questions */
+var WORK_NO = /^(pin|sig|wipe|pdel|ask|who|text|undo)$/;
+function workKey() { return S.me && S.cfg ? 'work:' + S.cfg.mode + ':' + S.me.id + (realId() ? ':' + realId() : '') : ''; }
+function workOf(id) { return id ? finFind(V().requests, id) || finFind(V().vouchers || [], id) || finFind(V().users || [], id) : null; }
+function workSt(r) { return r.role ? 'u' + (r.rev || 0) : String(r.status || '') + '|' + String(r.stage || '') + '|' + !!r.cancelled; }
+/* the request or the voucher that the form is about, as it stood: if somebody moved it on in the meantime the words are not put back on it. The same for a person changed in People */
+function workRec(f, x) {
+  return [f && (f.editId || f.rid), x && x.id].filter(function (id) { return !!workOf(id); }).map(function (id) { var r = workOf(id); return [id, workSt(r)]; });
+}
+function workOk(w) { return !!w && Date.now() - Date.parse(w.at) < WORK_DAYS * 86400000 && (w.rec || []).every(function (q) { var r = workOf(q[0]); return !!r && workSt(r) === q[1]; }); }
+function workSlot() {
+  var f = S.ui.form; if (S.ui.tab === 'review') return f.rid ? 'rev:' + f.rid : '';
+  return S.ui.tab !== 'new' || f.emg || f.plan || f.month || f.deadline ? '' : f.editId ? 'edit:' + f.editId : 'new';
+}
+function workCopy(o) { var c = {}; Object.keys(o || {}).forEach(function (k) { if (!/^pin|^cred$/.test(k)) c[k] = o[k]; }); return c; }
+/* a voucher is still being written while its requests are chosen in Payment vouchers */
+function workFOn() { return !!WORK_F && WORK_F.form === S.ui.form && (WORK_F.tab === S.ui.tab || (WORK_F.tab === 'vedit' && S.ui.tab === 'vch' && S.ui.vTarget === 'editor')); }
+/* a window, or the person open in People (S.ui.pin) */
+function workWin() { return S.ui.modal || S.ui.pin || null; }
+function workMOn() { return !!workWin() && WORK_M === S.ui.m && !WORK_NO.test(workWin().type || ''); }
+/* something was written: only from here on the page is kept */
+function workTyped(t) {
+  if (!S.me || S.ui.screen !== 'main') return;
+  if (workWin()) { if (!t || !t.dataset || !WORK_SEE.test(t.dataset.m || '')) WORK_M = S.ui.m; return; }
+  var page = S.ui.tab === 'new' || S.ui.tab === 'monthly' || S.ui.tab === 'vedit' || (S.ui.tab === 'review' && S.ui.form.rid);
+  if (!t || page || (t.dataset && ((t.dataset.f && !WORK_SEE.test(t.dataset.f)) || t.dataset.db))) WORK_F = { form: S.ui.form, tab: S.ui.tab };
+}
+function workPut(k) { k = k || workKey(); S.workSig = ''; if (k) KV.set(k, { last: S.work.last, slots: S.work.slots }); }
+function workSave() {
+  var k = workKey(); if (!k || S.workK !== k || S.ui.screen !== 'main') return;
+  var f = workFOn(), m = workMOn(), sl = f ? workSlot() : '', sig = '', L = null;
+  if (!f && !m) { if (S.work.last) { S.work.last = null; workPut(k); } return; }
+  /* a photo counts by its length and its end, so the look every 3 seconds stays light */
+  try { sig = k + JSON.stringify([S.ui.tab, S.ui.form, m ? workWin() : 0, m ? S.ui.m : 0], function (q, v) { return typeof v === 'string' && v.length > 5000 ? v.length + v.slice(-40) : v; }); } catch (e) { return; }
+  if (S.work.last && sig === S.workSig) return;
+  L = { ui: {}, at: nowIso(), f: f, rec: workRec(S.ui.form, m ? workWin() : null) };
+  Object.keys(S.ui).forEach(function (q) { if (!/^(screen|err|merr|msg|viewer|hist|fwd|enter|rise|keepScroll|who|stream|hits|creds|gTok|glink|gwait|gErr|pin|pick|kept|modal|m)$/.test(q)) L.ui[q] = S.ui[q]; });
+  L.ui.form = workCopy(S.ui.form); L.ui.modal = m ? S.ui.modal : null; L.ui.pin = m && !S.ui.modal ? S.ui.pin : null; L.ui.m = m ? workCopy(S.ui.m) : {};
+  S.work.last = L;
+  if (sl) S.work.slots[sl] = { form: L.ui.form, at: L.at, rec: workRec(S.ui.form, null) };
+  workPut(k); S.workSig = sig;
+}
+/* this form is saved */
+function workDone() { var sl = workSlot(); if (sl) delete S.work.slots[sl]; WORK_F = null; S.ui.kept = null; S.work.last = null; workPut(); }
+/* what this person left on this device */
+function workLoad() {
+  var k = workKey(); if (!k || S.workK === k) return Promise.resolve();
+  return KV.get(k).then(function (w) {
+    if (workKey() !== k) return;
+    S.work = w && w.slots ? { last: w.last || null, slots: w.slots } : { last: null, slots: {} }; S.workSig = ''; WORK_F = WORK_M = null; S.workK = k;
+    Object.keys(S.work.slots).forEach(function (q) { if (!(Date.now() - Date.parse(S.work.slots[q].at) < WORK_DAYS * 86400000)) delete S.work.slots[q]; });
+  }).catch(function () {});
+}
+/* the words of a slot, for the page that opens now */
+function workTake(key, base) {
+  var w = S.workK && S.workK === workKey() ? S.work.slots[key] : null; if (!w) return base || {};
+  if (!workOk(w)) { delete S.work.slots[key]; workPut(); return base || {}; }
+  var f = Object.assign({}, base || {}, w.form); WORK_F = { form: f, tab: /^rev:/.test(key) ? 'review' : 'new' }; S.ui.kept = { o: f, at: w.at, tab: WORK_F.tab }; return f;
+}
+/* the app opens: the page as it was. A page that cannot be drawn any more is left */
+function workBack() {
+  var L = S.work.last, was = S.ui; if (!S.workK || S.workK !== workKey()) return;
+  if (L && L.ui && SCREENS[L.ui.tab] && workOk(L)) {
+    S.ui = Object.assign({}, was, L.ui); S.ui.form = workCopy(L.ui.form); S.ui.m = workCopy(L.ui.m);
+    WORK_F = L.f ? { form: S.ui.form, tab: S.ui.tab === 'vch' ? 'vedit' : S.ui.tab } : null; WORK_M = workWin() ? S.ui.m : null; S.ui.kept = { o: workWin() ? S.ui.m : S.ui.form, at: L.at, tab: S.ui.tab };
+    try { SCREENS[S.ui.tab](); if (S.ui.modal && !modal()) throw 0; return; } catch (e) { S.ui = was; WORK_F = WORK_M = null; S.work.last = null; workPut(); }
+  } else if (L) { S.work.last = null; workPut(); }
+  if (S.ui.tab === 'new') S.ui.form = workTake('new');
+}
+function workNote(o) {
+  var k = S.ui.kept; if (!k || k.o !== o || k.tab !== S.ui.tab) return ''; var d = new Date(k.at), t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  return '<div class="cyp-banner cyp-banner--ok box ok" id="kept" role="status">' + di('circle-check') + '<div><div>This is what you were writing' + (finToday(k.at) === today() ? ' at ' : ' on ' + when(k.at) + ' at ') + t + '. It is not sent yet.</div>' + (o === S.ui.form ? '<button type="button" class="cyp-btn btn" id="kept-new" style="margin-top:var(--space-2,8px)" data-a="workAsk">Start again</button>' : '') + '</div></div>';
+}
 /* do one change: check it here first, show it at once, send it when there is internet */
 function act(t, d) {
   var op = { id: uid(), t: t, d: d, at: nowIso(), user: S.me.id }; if (realId()) op.as = realId();
@@ -578,6 +657,9 @@ function act(t, d) {
   var res = finApply(v, finFind(v.users, S.me.id) || clone(S.me), op, op.at, null, null);
   if (!res.ok) return res;
   S.queue.push(op); saveQueue(); fresh(); sync();
+  var wf = workFOn() ? WORK_F.form : null, ws = wf ? workSlot() : '', ww = !!workWin();
+  /* a page that stays open after its button (accounts, a voucher) is saved now: it is kept again at the next word */
+  if (wf || S.work.last) setTimeout(function () { if (ws && S.ui.form !== wf && S.work.slots[ws]) { delete S.work.slots[ws]; workPut(); } if (wf && S.ui.form === wf && !ws && !ww && S.ui.tab !== 'new') WORK_F = null; workSave(); }, 0);
   return res;
 }
 
@@ -639,6 +721,7 @@ function remember() {
   try { sessionStorage.setItem('fin-session', JSON.stringify({ id: S.me.id, cred: S.cred })); } catch (e) {}
 }
 function signOut(msg) {
+  workSave(); S.workK = '';
   KV.set('gsess', null); S.asId = null; S.real = null;
   S.me = null; S.cred = ''; S.cache = null; fresh(); docDrop(true);
   try { sessionStorage.removeItem('fin-session'); } catch (e) {}
@@ -5261,6 +5344,7 @@ function render0() {
     if (EXPORTS[S.ui.tab]) { var cut = body.lastIndexOf('</main>'); body = body.slice(0, cut) + '<button type="button" class="cyp-btn btn" data-a="exportPage">' + ic('down') + 'Export in Excel</button>' + body.slice(cut); }
     if (S.cfg && S.cfg.mode === 'shared' && S.online && S.cache && !S.cache.since && !(S.cache.requests || []).length) body = body.replace(/<main([^>]*)>/, function (m0) { return m0 + '<div class="cyp-note box info" id="wait-first" role="status">Getting the requests. Wait a few seconds.</div>'; });
     var st = subTabs(); if (st && !S.ui.form.rid) body = body.replace(/<main([^>]*)>/, function (m0) { return '<div class="fin-subwrap">' + st + '</div>' + m0; });
+    var kn = workNote(S.ui.form); if (kn) body = body.replace(/<main([^>]*)>/, function (m0) { return m0 + kn; });
     var inBar = !isWide() && barTabs().some(function (t) { return t[0] === S.ui.tab || (t[2] && t[2].on); });
     if (!isWide() && (!inBar && (S.ui.hist || []).length && body.indexOf('data-a="back"') < 0 && body.indexOf('data-a="revClose"') < 0 && body.indexOf('id="dp-back"') < 0 && !/Back<\/button>/.test(body))) body = body.replace(/<main([^>]*)>/, function (m0) { return m0 + '<button type="button" class="cyp-btn btn fin-backtop" data-a="back">' + di('chevron-left') + 'Back</button>'; });
     h = head() + body + nav() + modal();
@@ -5284,6 +5368,7 @@ function render0() {
   Array.prototype.forEach.call(app.querySelectorAll('tr[role="button"][tabindex]'), function (r) { if (!r.querySelector('a,button,input,select,textarea')) return; var g = r.querySelector('td.cyp-table__go') || Array.prototype.filter.call(r.cells, function (c) { return !c.querySelector('a,button,input,select,textarea'); })[0]; if (!g) return; r.removeAttribute('role'); r.removeAttribute('tabindex'); g.setAttribute('role', 'button'); g.tabIndex = 0; g.setAttribute('aria-label', 'Open'); g.dataset.a = r.dataset.a; g.dataset.id = r.dataset.id; });
   Array.prototype.forEach.call(app.querySelectorAll('.cyp-scroll'), function (b) { if (b.scrollWidth > b.clientWidth + 1 && !b.querySelector('a,button,input,select,textarea,[tabindex]')) { b.tabIndex = 0; b.setAttribute('role', 'region'); var c = b.querySelector('caption'); b.setAttribute('aria-label', c ? c.textContent : 'Table'); } });
   if (keep) { var el = document.getElementById(keep.id); if (el) { try { el.focus(); if (keep.s != null && el.setSelectionRange && /text|password|search|tel|url/.test(el.type)) el.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
+  if (workWin()) { var kw1 = workNote(S.ui.m), sb = app.querySelector(S.ui.modal ? '.cyp-sheet__body' : '.fin-pbody'); if (kw1 && sb) sb.insertAdjacentHTML('afterbegin', kw1); }
   if (S.ui.keepScroll) { window.scrollTo(0, y); var s2 = app.querySelector('.cyp-sheet__body'); if (s2) s2.scrollTop = sy; } else window.scrollTo(0, 0);
   S.ui.keepScroll = true;
   var vp1 = document.getElementById('viewer-pages'); if (vp1 && vp0) vp1.scrollTop = vy / Math.max(1, vp1.querySelectorAll('img').length) * vp1.scrollHeight;
@@ -5323,7 +5408,7 @@ document.addEventListener('keydown', function (e) {
   var L = [].slice.call(document.querySelectorAll(t.dataset.bal ? '[data-bal]' : '[data-mb]')), n = L[L.indexOf(t) + 1]; if (n) { n.focus(); n.select(); } else t.blur();
 });
 document.addEventListener('wheel', function (e) { var t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'number' && t === document.activeElement) t.blur(); }, { passive: true });
-function go(tab, back) { if (S.cfg && S.cfg.mode === 'shared' && S.me && Date.now() - (S.syncAt || 0) > 4000) setTimeout(sync, 0); if (!back && S.ui.tab && S.ui.tab !== tab) { S.ui.hist = (S.ui.hist || []).concat([S.ui.tab]).slice(-20); S.ui.fwd = []; } if (S.ui.tab !== tab) S.ui.fold = {}; S.ui.enter = true; S.thanks = ''; S.ui.viewer = null; S.ui.tab = tab; S.ui.err = ''; S.ui.msg = ''; S.ui.modal = null; S.ui.merr = ''; S.ui.keepScroll = false; render(); }
+function go(tab, back) { if (S.ui.tab !== tab) workSave(); if (S.cfg && S.cfg.mode === 'shared' && S.me && Date.now() - (S.syncAt || 0) > 4000) setTimeout(sync, 0); if (!back && S.ui.tab && S.ui.tab !== tab) { S.ui.hist = (S.ui.hist || []).concat([S.ui.tab]).slice(-20); S.ui.fwd = []; } if (S.ui.tab !== tab) S.ui.fold = {}; S.ui.enter = true; S.thanks = ''; S.ui.viewer = null; S.ui.tab = tab; S.ui.err = ''; S.ui.msg = ''; S.ui.modal = null; S.ui.merr = ''; S.ui.keepScroll = false; render(); }
 function meK() { var m = S.ui.m || {}, e = Number(m.eur), r = Number(m.rate); return m.eur !== '' && m.rate !== '' && e >= 0 && r > 0 ? money(Math.round(e * r * 100) / 100) : 'Write the euros and the rate.'; }
 function openModal(x, m) { S.ui.rise = true; S.ui.modal = x; S.ui.m = m || {}; S.ui.merr = ''; render(); }
 function refreshBoxes() {
@@ -5391,12 +5476,12 @@ function seenMap(v, was) {
   });
   return o;
 }
-function asOff() { if (!S.real) return; S.strayOff = false; S.me = S.real.me; S.cache = S.real.cache; S.cache.since = 0; S.cred = S.real.cred; S.asId = null; S.real = null; fresh(); }
+function asOff() { if (!S.real) return; workSave(); S.workK = ''; S.strayOff = false; S.me = S.real.me; S.cache = S.real.cache; S.cache.since = 0; S.cred = S.real.cred; S.asId = null; S.real = null; fresh(); }
 function roleLand(u) { return u.role === 'director' ? 'decide' : u.role === 'accountant' ? 'review' : u.role === 'head' ? 'new' : ''; }
 function enter(u, cred) {
   S.me = u; S.cred = cred; S.strayOff = false; remember(); S.lastId = u.id; KV.set('lastme', u.id);
-  return KV.get('cache:' + u.id).then(function (c) {
-    S.cache = c || emptyCache(); if (S.cache.settings && !finSeesAll(u)) S.cache.settings = finPubSettings(S.cache.settings, false); fresh();
+  return Promise.all([KV.get('cache:' + u.id), workLoad()]).then(function (cw) {
+    var c = cw[0]; S.cache = c || emptyCache(); if (S.cache.settings && !finSeesAll(u)) S.cache.settings = finPubSettings(S.cache.settings, false); fresh();
     /* the person lands on what was chosen on the first screen */
     var t = tabsFor(), want = { ask: 'new', review: 'review', approve: 'decide', admin: 'set' }[S.stream || ''] || (S.ui.who ? roleLand(u) : ''), first = t[0][0];
     if (want === 'review' ? iReview() : want === 'set' || (!!want && t.some(function (x) { return x[0] === want; }))) first = want;
@@ -5404,6 +5489,7 @@ function enter(u, cred) {
     S.ui = { screen: 'main', tab: first, form: {}, modal: null, m: {}, month: '', pick: null, err: '', msg: '' };
     /* on a phone that enters for the first time the rules arrive with the first sync: if the first tab is gone by then, the person moves to the new first tab */
     var auto = first === want ? '' : first;
+    workBack(); if (S.ui.kept) auto = '';
     render(); return Promise.resolve(sync()).then(function (r) {
       if (auto && S.me && S.me.id === u.id && S.ui.screen === 'main' && S.ui.tab === auto && !S.ui.modal && !tabsFor().some(function (x) { return x[0] === auto; })) { S.ui.tab = tabsFor()[0][0]; render(); }
       return r;
@@ -5734,7 +5820,7 @@ var H = {
   back: function () { var hs = (S.ui.hist || []).slice(), t = hs.pop(), cur = S.ui.tab; while (t && t === S.ui.tab) t = hs.pop(); S.ui.hist = hs; t = t || tabsFor()[0][0]; if (t !== cur) S.ui.fwd = (S.ui.fwd || []).concat([cur]).slice(-20); go(t, true); },
   forward: function () { var fs = (S.ui.fwd || []).slice(), t = fs.pop(); if (!t) return; S.ui.fwd = fs; if (S.ui.tab && S.ui.tab !== t) S.ui.hist = (S.ui.hist || []).concat([S.ui.tab]).slice(-20); go(t, true); },
   sub: function (el) { S.ui.sub = S.ui.sub || {}; S.ui.sub[el.dataset.g] = el.dataset.id; S.ui.err = ''; S.ui.keepScroll = false; window.scrollTo(0, 0); render(); },
-  tab: function (el) { var tp = String(el.dataset.id || '').split(':'); if (tp[1]) { S.ui.sub = S.ui.sub || {}; S.ui.sub[tp[0]] = tp[1]; return H.tab({ dataset: { id: tp[0] } }); } if (S.me && S.cfg && S.cfg.mode === 'shared' && Date.now() - (Date.parse(S.lastSync) || 0) > 8000) sync(); if (el.dataset.id === 'new' && (S.ui.tab !== 'new' || S.ui.form.emg)) { S.ui.form = {}; } if ((el.dataset.id === 'more' || el.dataset.id === 'set') && S.ui.tab !== 'more' && S.ui.tab !== 'set') S.ui.from = S.ui.tab; go(el.dataset.id); },
+  tab: function (el) { var tp = String(el.dataset.id || '').split(':'); if (tp[1]) { S.ui.sub = S.ui.sub || {}; S.ui.sub[tp[0]] = tp[1]; return H.tab({ dataset: { id: tp[0] } }); } if (S.me && S.cfg && S.cfg.mode === 'shared' && Date.now() - (Date.parse(S.lastSync) || 0) > 8000) sync(); if (el.dataset.id === 'new' && (S.ui.tab !== 'new' || S.ui.form.emg)) { workSave(); S.ui.form = workTake('new'); } if ((el.dataset.id === 'more' || el.dataset.id === 'set') && S.ui.tab !== 'more' && S.ui.tab !== 'set') S.ui.from = S.ui.tab; go(el.dataset.id); },
   foldOpen: function (el) { var k = el.dataset.id; S.ui.fold = S.ui.fold || {}; S.ui.fold[k] = !S.ui.fold[k]; render(); },
   noticeOk: function () { S.notices = []; S.thanks = ''; S.thanksUndo = ''; render(); },
   pasteLink: function () {
@@ -5829,15 +5915,22 @@ var H = {
   },
   asEnter: function (el) {
     var t = finFind(V().users, el.dataset.id); if (!t || !gOn() || !S.me.admin || S.asId) return;
-    var now = seenBy(V(), t); S.real = { me: S.me, cache: S.cache, cred: S.cred, seen: seenMap(now) }; S.asId = t.id; S.me = t; S.cache = now; S.strayOff = false; fresh();
-    S.ui = { screen: 'main', tab: tabsFor()[0][0], form: {}, modal: null, m: {}, month: '', pick: null, err: '', msg: '' }; window.scrollTo(0, 0); render(); sync();
+    var now = seenBy(V(), t); workSave(); S.workK = ''; S.real = { me: S.me, cache: S.cache, cred: S.cred, seen: seenMap(now) }; S.asId = t.id; S.me = t; S.cache = now; S.strayOff = false; fresh();
+    S.ui = { screen: 'main', tab: tabsFor()[0][0], form: {}, modal: null, m: {}, month: '', pick: null, err: '', msg: '' }; window.scrollTo(0, 0); render(); sync(); workLoad().then(function () { if (S.asId === t.id && !WORK_F && !WORK_M) { workBack(); if (S.ui.kept) render(); } });
   },
   asPick: function () { var id = S.ui.m.asId; if (!id) { S.notices.push('Choose a person first.'); return render(); } S.ui.modal = null; H.asEnter({ dataset: { id: id } }); },
   asExit: function () {
-    var m = seenMap(V(), S.real.seen), c = S.real.cache; asOff(); ['requests', 'vouchers', 'comments'].forEach(function (k) { mergeList(c[k] || (c[k] = []), m[k]); }); S.ui = { screen: 'main', tab: 'set', form: {}, modal: null, m: {}, month: '', pick: null, err: '', msg: '' }; window.scrollTo(0, 0); render(); sync();
+    var m = seenMap(V(), S.real.seen), c = S.real.cache; asOff(); ['requests', 'vouchers', 'comments'].forEach(function (k) { mergeList(c[k] || (c[k] = []), m[k]); }); S.ui = { screen: 'main', tab: 'set', form: {}, modal: null, m: {}, month: '', pick: null, err: '', msg: '' }; window.scrollTo(0, 0); render(); sync(); workLoad();
   },
   signOutAsk: function () { var q = myQueue().length; openModal({ type: 'ask', title: 'Sign out?', text: q ? q + ' changes are not sent yet. They stay on this phone and go when you sign in again with internet.' : (gOn() ? 'You will sign in with Google again.' : 'You will need your PIN to enter again.'), yes: 'signOut', yesText: 'Sign out' }); },
   signOut: function () { signOut(''); },
+  workAsk: function () { openModal({ type: 'ask', title: 'Start again?', text: 'What you wrote here is deleted.', yes: 'workClear', yesText: 'Delete and start again' }); },
+  workClear: function () {
+    var f = S.ui.form, sl = workSlot(), t = S.ui.tab; if (sl) delete S.work.slots[sl]; S.work.last = null; WORK_F = WORK_M = null; S.ui.kept = null; S.ui.modal = null; S.ui.m = {}; workPut();
+    if (f.editId && t === 'new') return H.reviseOpen({ dataset: { id: f.editId }, fresh: true });
+    if (f.rid && t === 'review') return H.revOpen({ dataset: { id: f.rid }, fresh: true });
+    S.ui.form = {}; S.ui.err = ''; S.ui.keepScroll = false; render();
+  },
   setDiv: function (el) { var f = S.ui.form; f.div = el.dataset.id; if (f.section && finPart(f.section) !== f.div) f.section = ''; S.ui.err = ''; render(); },
   setPlanned: function (el) { S.ui.form.planned = el.dataset.id; S.ui.err = ''; render(); },
   setPrio: function (el) { S.ui.form.prio = el.dataset.id; S.ui.err = ''; render(); },
@@ -5934,7 +6027,7 @@ var H = {
     if (!f.editId) { var nid = uid(), dr = draftSend(nid); if (!dr.ok) return stop(errText(dr.error)); f.editId = nid; }
     var rs = act('req_split', { id: f.editId, newId: uid(), keep: kp, move: mv, section: m.sec, pay: m.pay }); if (!rs.ok) return stop(errText(rs.error));
     var keep = {}; ['needed', 'ends', 'pay', 'prio', 'purpose', 'planned', 'supplier', 'friday', 'salary', 'to', 'toSec', 'photo', 'title'].forEach(function (q) { if (f[q] !== undefined && f[q] !== '') keep[q] = f[q]; });
-    H.reviseOpen({ dataset: { id: f.editId } }); Object.assign(S.ui.form, keep); S.ui.hist = (S.ui.hist || []).slice(0, -1);
+    workDone(); H.reviseOpen({ dataset: { id: f.editId }, fresh: true }); Object.assign(S.ui.form, keep); workTyped(); S.ui.hist = (S.ui.hist || []).slice(0, -1);
     S.thanks = 'Moved. The new request is a draft in My requests.'; render();
   },
   itemDel: function (el) {
@@ -6078,13 +6171,14 @@ var H = {
       g2.cur = r.cur; g2.rate = String(r.rate); g2.rateFor = r.cur; ['amount', 'price', 'fprice'].forEach(function (k) { if (k in g2) g2[k] = dv(g2[k]); });
       for (var pk in g2) if (/^p\d+$/.test(pk)) g2[pk] = dv(g2[pk]);
     }
+    if (!el.fresh) S.ui.form = workTake('edit:' + r.id, S.ui.form);
     go('new');
   },
   reviseCancel: function () { S.ui.form = {}; go('mine'); },
   revClose: function () { S.ui.form = {}; go('review'); },
   revAll: function () { var f = S.ui.form, r = finFind(V().requests, f.rid); if (!r) return; r.items.forEach(function (it, i) { f['rl' + i] = f.rl0; }); S.ui.err = ''; S.ui.keepScroll = true; render(); },
 
-  revOpen: function (el) { var r = finFind(V().requests, el.dataset.id); if (!r || !r.items) return; S.ui.form = revForm(r); S.ui.err = ''; S.ui.msg = ''; go('review'); },
+  revOpen: function (el) { var r = finFind(V().requests, el.dataset.id); if (!r || !r.items) return; S.ui.form = el.fresh ? revForm(r) : workTake('rev:' + r.id, revForm(r)); S.ui.err = ''; S.ui.msg = ''; go('review'); },
   setNat: function (el) { S.ui.form.nat = el.dataset.id; S.ui.err = ''; S.ui.keepScroll = true; render(); },
   setRvPay: function (el) { S.ui.form.rpay = el.dataset.id; S.ui.err = ''; S.ui.keepScroll = true; render(); },
   revPass: function () {
@@ -6120,7 +6214,7 @@ var H = {
     var f = S.ui.form, r = finFind(V().requests, f.rid); if (!r) return; var rec = revItems(r, f);
     var res = act('req_review', { id: r.id, draft: revDraftOf(r, f, rec) });
     if (!res.ok) { S.ui.err = errText(res.error); return render(); }
-    S.ui.err = ''; S.thanks = 'Draft saved.'; S.ui.keepScroll = true; render();
+    S.ui.err = ''; S.thanks = 'Draft saved.'; workDone(); S.ui.keepScroll = true; render();
   },
   revLater: function () { openModal({ type: 'later', id: S.ui.form.rid }, { date: finAddDays(finWeekKey(today()), 7), note: '' }); },
   laterSave: function () {
@@ -6601,7 +6695,7 @@ var H = {
     if (el.dataset.id === 'editor') { f.veLines = f.veLines || []; picked.forEach(vePut); }
     else if (el.dataset.id) veLoad(finFind(V().vouchers || [], el.dataset.id), picked);
     else veLoad(null, picked);
-    f.vSel = {}; f.vIt = {}; S.ui.vTarget = ''; go('vedit');
+    f.vSel = {}; f.vIt = {}; S.ui.vTarget = ''; go('vedit'); workTyped();
   },
   veKind: function (el) { S.ui.form.veKind = el.dataset.id; vePreview(); },
   veR: function (el) { S.ui.form['veR_' + el.dataset.id] = !!el.checked; vePreview(); },
@@ -6736,13 +6830,13 @@ document.addEventListener('change', function (ev) {
   if (kind === 'receipts') {
     var rf = [].slice.call(t.files); S.ui.merr = '';
     Promise.all(rf.map(function (x) { return readPhoto(x).then(function (p) { return p; }, function (e) { return { bad: e && e.message === 'big' ? x.name + ' is bigger than 1 MB, so send a photo of it instead.' : x.name + ': ' + ERR.photo }; }); })).then(function (L) {
-      S.ui.m.photos = (S.ui.m.photos || []).concat(L.filter(function (p) { return !p.bad; })).slice(0, 12); S.ui.merr = L.filter(function (p) { return p.bad; }).map(function (p) { return p.bad; }).join(' '); render();
+      S.ui.m.photos = (S.ui.m.photos || []).concat(L.filter(function (p) { return !p.bad; })).slice(0, 12); S.ui.merr = L.filter(function (p) { return p.bad; }).map(function (p) { return p.bad; }).join(' '); workTyped(); workSave(); render();
     });
     return;
   }
   readPhoto(t.files[0]).then(function (p) {
-    if (kind === 'form') { S.ui.form.photo = p; render(); }
-    else if (kind === 'receipt') { S.ui.m.photo = p; render(); }
+    if (kind === 'form') { S.ui.form.photo = p; workTyped(); workSave(); render(); }
+    else if (kind === 'receipt') { S.ui.m.photo = p; workTyped(); workSave(); render(); }
     else if (kind === 'myrc') { var mr = act('rcpt_photo', { id: t.dataset.id, photo: p, items: S.ui.form['mrit_' + t.dataset.id] || [] }); if (mr.ok) delete S.ui.form['mrit_' + t.dataset.id]; S.ui.err = mr.ok ? '' : errText(mr.error); S.thanks = mr.ok ? 'Sent. ' + rcWho(finFind(V().requests, t.dataset.id)) + ' checks it.' : ''; S.ui.keepScroll = true; render(); }
     else if (kind === 'quote') { var r = act('quote_add', { id: S.ui.modal.id, photo: p }); if (!r.ok) S.ui.merr = errText(r.error); render(); }
   }).catch(function (e) { var m = e && e.message === 'big' ? 'The PDF is bigger than 1 MB, so send a photo of it instead.' : ERR.photo; if (S.ui.modal) S.ui.merr = m; else S.ui.err = m; render(); });
@@ -6765,6 +6859,16 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 var touched = Date.now();
 ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(function (k) { document.addEventListener(k, function () { touched = Date.now(); }, { capture: true, passive: true }); });
 setInterval(function () { if (document.hidden || S.syncing || !S.me || !S.cfg || S.cfg.mode !== 'shared') return; var t = Date.now(); if (t - Math.max(S.syncAt || 0, S.syncDone || 0) >= (S.online && t - touched < 180000 ? 4000 : 15000)) sync(); }, 1000);
+
+/* beta 1.57: every 3 seconds, before each tap, and before the app is hidden (the phone can close the page while the camera is open) */
+['input', 'change', 'click'].forEach(function (k) { document.addEventListener(k, function (ev) {
+  var t = ev.target; if (!t || !t.tagName) return; if (k === 'click' && !(t = t.closest && t.closest('[data-a="itemAdd"],[data-a="itemDel"],[data-a="moToggle"],[data-a="veOff"]'))) return;
+  if (t.type !== 'password' && t.type !== 'file' && t.type !== 'search') workTyped(t);
+}); });
+document.addEventListener('click', function () { workSave(); setTimeout(workSave, 0); }, true);
+setInterval(workSave, 3000);
+window.addEventListener('pagehide', workSave);
+document.addEventListener('visibilitychange', function () { if (document.hidden) workSave(); });
 
 /* ================= start ================= */
 (function boot() {
