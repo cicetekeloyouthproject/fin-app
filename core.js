@@ -685,7 +685,8 @@ var FIN_ANSWERED = [
   ['answered in beta 1.50', '', 'Make this table bigger', '2026-12-24T08:30:00.000Z', '2026-12-24T09:37:00.000Z'],
   ['answered in beta 1.50', '', 'Accross the app it should be', '2026-12-24T08:30:00.000Z', '2026-12-24T09:37:00.000Z'],
   ['answered in beta 1.51', '', 'I feel this table is adublication', '2026-12-24T08:30:00.000Z', '2026-12-24T09:37:00.000Z'],
-  ['answered in beta 1.52', '', 'I want a tab where i can physically tic', '2026-12-24T06:30:00.000Z', '2026-12-24T09:37:00.000Z']
+  ['answered in beta 1.52', '', 'I want a tab where i can physically tic', '2026-12-24T06:30:00.000Z', '2026-12-24T09:37:00.000Z'],
+  ['answered in beta 1.53', '', 'This tqble is very hard to read', '2026-12-28T05:00:00.000Z', '2026-12-28T08:00:00.000Z']
 ];
 function finAnswer(db, nowIso) {
   var out = [], cs = db.comments || [], i, j;
@@ -1134,7 +1135,8 @@ function finApply(db, u, op, nowIso, store, info) {
     var damt = d.amt === '' || d.amt == null ? null : Math.round(Number(d.amt) * 100) / 100;
     if (damt !== null && (isNaN(damt) || !(damt >= -1000000000 && damt <= 1000000000))) return fail('amount');
     if (!da) { if (dl.length >= 20) return fail('fields'); da = { id: String(d.id) }; dl.push(da); }
-    var moved = damt !== null && damt !== da.amt;
+    /* beta 1.53: the same balance read on a later day is a new reading too */
+    var later = finIsDate(d.day) && d.day <= today && !!da.day && d.day > da.day, moved = damt !== null && (damt !== da.amt || later);
     da.name = dname; da.no = dno; da.bank = dbank; if (d.cat != null) { if (FIN_ACCT_CATS.indexOf(d.cat) >= 0) da.cat = d.cat; else delete da.cat; }
     if (moved) { da.amt = damt; da.day = finIsDate(d.day) && d.day <= today ? d.day : today; da.by = u.name; da.at = nowIso; }
     var dfrom = finAcctKey(dsec), dline = finAcctKey(dto);
