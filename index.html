@@ -238,7 +238,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.55.1';
+var FIN_VERSION = 'beta 1.55.2';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -1185,6 +1185,8 @@ function askSections() { return (S.me.role !== 'head' || !S.me.sections.length ?
 function deptsOn() { return V().settings.depts === true; }
 /* beta 1.23: the kind of person decides the tabs: one tab per step, in the order of the work (Mauro, 9/12) */
 function kind() { var r = S.me.role; return r === 'director' ? 'dir' : r === 'viewer' ? 'view' : r === 'vouchers' ? 'eli' : (r === 'accountant' && reviewOn()) || socRev() ? 'rev' : r === 'accountant' ? 'old' : 'head'; }
+/* beta 1.55.2: reviews the education and nothing else, so the money in the accounts is not shown */
+function eduOnly() { return !!S.me && S.me.role === 'accountant' && !S.me.admin && finRevParts(S.me).join() === 'E'; }
 function depOn() { return !!S.me && S.me.role === 'accountant' && (S.me.depDir || []).length > 0; }
 function scrCdec() { var l = decList('C').filter(function (r) { return finCanDecide(S.me, r); }); return '<main><h1>Approve commercial</h1><div class="s m" id="cdec-who">When the Director is away you approve these departments: ' + esc((S.me.depDir || []).map(secName).join(', ')) + '. Not the requests you asked or reviewed.</div>' + decTable(l, true, function (r) { return finPart(r.section) === 'C' && (S.me.depDir || []).indexOf(r.section) >= 0; }) + '</main>'; }
 function tabsFor() {
@@ -1192,7 +1194,7 @@ function tabsFor() {
   if (k === 'dir') return [['ov', 'Overview'], ['decide', 'To decide'], ['mplan', 'Month plan']].concat(bankTabs(), [['bud', 'Budget'], ['new', 'New request'], ['mine', 'My requests']]);
   if (k === 'view') return [['ov', 'Overview'], ['decide', 'Decisions'], ['bud', 'Budget'], ['new', 'New request'], ['mine', 'My requests']];
   if (k === 'eli') return [['ov', 'Overview'], ['vch', 'Payment vouchers'], ['rcpt', 'Receipts'], ['dos', 'Dossiers'], ['new', 'New request'], ['mine', 'My requests']];
-  if (k === 'rev') return [['ov', 'Overview'], ['review', 'To review'], ['wkl', 'Monday list']].concat(depOn() ? [['cdec', 'Approve commercial']] : [], iKeep() ? [['vch', 'Payment vouchers'], ['fin', 'Vouchers to finish'], ['mend', 'Month end'], ['rcpt', 'Receipts']] : acc && finPays(S.me) ? [['vch', 'Payment vouchers'], ['give', 'To give out'], ['rcpt', 'Receipts']] : S.me.role === 'head' ? [['new', 'New request'], ['mine', 'My requests'], ['myrc', 'Receipts']] : [], acc && finPays(S.me) ? [['mplan', 'Month plan']] : [], bankTabs(), [['bud', 'Budget']], acc ? [['new', 'New request'], ['mine', 'My requests']] : []);
+  if (k === 'rev') return [['ov', 'Overview'], ['review', 'To review'], ['wkl', 'Monday list']].concat(depOn() ? [['cdec', 'Approve commercial']] : [], iKeep() ? [['vch', 'Payment vouchers'], ['fin', 'Vouchers to finish'], ['mend', 'Month end'], ['rcpt', 'Receipts']] : acc && finPays(S.me) ? [['vch', 'Payment vouchers'], ['give', 'To give out'], ['rcpt', 'Receipts']] : S.me.role === 'head' ? [['new', 'New request'], ['mine', 'My requests'], ['myrc', 'Receipts']] : [], acc && finPays(S.me) ? [['mplan', 'Month plan']] : [], bankTabs(), eduOnly() ? [] : [['bud', 'Budget']], acc ? [['new', 'New request'], ['mine', 'My requests']] : []);
   if (k === 'old') return [['pay', 'To pay'], ['rec', 'To file'], ['dead', 'Planned'], ['new', 'Ask'], ['bud', 'Budget']];
   return [['ov', 'Overview']].concat(iReview() ? [['review', 'To review']] : [], [['new', 'New request'], ['mine', 'My requests'], ['myrc', 'Receipts']], bankTabs());
 }
@@ -2223,7 +2225,7 @@ function scrWkl() {
   var depts0 = []; all.forEach(function (r) { if (depts0.indexOf(r.section) < 0) depts0.push(r.section); }); depts0.sort(function (a, b) { return secName(a) < secName(b) ? -1 : 1; });
   if (f.wDept && depts0.indexOf(f.wDept) < 0) depts0.push(f.wDept);
   h += '<div class="fin-wkdept">' + field('Department', 'wk-dept', '<select class="cyp-input in" id="wk-dept" data-f="wDept" data-r="1">' + options([['', 'All the departments']].concat(depts0.map(function (c) { return [c, secName(c)]; })), f.wDept || '') + '</select>') + '</div>';
-  h += f.wDept ? wkDeptMoney(f.wDept, all.filter(function (r) { return r.section === f.wDept; })) : moneyStrip(d);
+  if (!eduOnly()) h += f.wDept ? wkDeptMoney(f.wDept, all.filter(function (r) { return r.section === f.wDept; })) : moneyStrip(d);
   if (tr.length) h += '<button type="button" class="cyp-btn btn" id="wk-torev" data-a="tab" data-id="review">Still to review: ' + plural(tr.length, 'request', 'requests') + ' · ' + money(sumOf(tr)) + goIcon() + '</button>';
   /* totals by priority and what they mean for the money */
   var P = { P1: [0, 0, 0], P2: [0, 0, 0], P3: [0, 0, 0] }, T = [0, 0, 0];
@@ -4192,6 +4194,7 @@ function ovRev() {
     R.back.length ? ['Sent back to the requester', plural(R.back.length, 'request', 'requests'), money(sumOf(R.back)), 'review', 'ov-b-back'] : null,
     R.next.length ? ['Deferred to next week', plural(R.next.length, 'request', 'requests') + ', back on the Monday list', money(sumR(R.next)), 'wkl', 'ov-b-next'] : null]);
   var d = decData();
+  if (eduOnly()) return h + (canAsk() ? '<button type="button" class="cyp-btn btn" id="ov-ask" data-a="tab" data-id="new">' + di('plus') + 'New request</button>' : '');
   h += ovCard('ov-money', 'Money of the month', moneyStrip(d) + (isWide() ? dashTables(d) : fold('rov-money', 'Money of the month in detail', '<div class="s m">Funding and cash are written by the Director.</div>' + dashTables(d), 'Funding and cash')) +
     (canAsk() ? '<button type="button" class="cyp-btn btn" id="ov-ask" data-a="tab" data-id="new">' + di('plus') + 'New request</button>' : ''));
   return h;
