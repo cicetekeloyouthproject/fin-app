@@ -1134,6 +1134,9 @@ function finApply(db, u, op, nowIso, store, info) {
     if (!d.id || !dname) return fail('fields');
     var damt = d.amt === '' || d.amt == null ? null : Math.round(Number(d.amt) * 100) / 100;
     if (damt !== null && (isNaN(damt) || !(damt >= -1000000000 && damt <= 1000000000))) return fail('amount');
+    /* beta 1.54: the first account of a line that already had a balance. The same number of the same day is not a new reading */
+    var held = !da && dto === dsec && damt !== null && !Object.keys(s.deptAccts).some(function (k) { return finAcctKey(k) === finAcctKey(dsec) && s.deptAccts[k].length; }) ? finAcctList(s, finAcctKey(dsec)).slice(-1)[0] : null;
+    if (held && !(held.amount === damt && held.day === d.day)) held = null;
     if (!da) { if (dl.length >= 20) return fail('fields'); da = { id: String(d.id) }; dl.push(da); }
     /* beta 1.53: the same balance read on a later day is a new reading too */
     var later = finIsDate(d.day) && d.day <= today && !!da.day && d.day > da.day, moved = damt !== null && (damt !== da.amt || later);
@@ -1142,6 +1145,7 @@ function finApply(db, u, op, nowIso, store, info) {
     var dfrom = finAcctKey(dsec), dline = finAcctKey(dto);
     if (dto !== dsec) { dl.splice(dl.indexOf(da), 1); if (!dl.length) delete s.deptAccts[dsec]; (s.deptAccts[dto] || (s.deptAccts[dto] = [])).push(da); }
     if (dfrom !== dline && da.amt != null) { finAcctSum(s, dfrom, da.day || today, u.name, da.at || nowIso, true); finAcctSum(s, dline, da.day || today, u.name, moved ? nowIso : da.at || nowIso, !moved); }
+    else if (held) { da.by = held.by; da.at = held.at; held.from = 'accounts'; }
     else if (moved) finAcctSum(s, dline, da.day, u.name, nowIso);
     bump(s); audit('Account of a department', dsec + (dto !== dsec ? ' to ' + dto : '') + ' ' + dname + (moved ? ': K' + damt + ' on ' + da.day : ''));
     return { ok: true };
