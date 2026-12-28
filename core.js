@@ -1831,8 +1831,6 @@ function finApply(db, u, op, nowIso, store, info) {
     if ((d.status === 'To revise' || d.status === 'Review') && !finText(d.note)) return fail('note');
     /* back to the reviewer: only a request that a reviewer saw, still to decide */
     if (d.status === 'Review' && (!r.items || !r.revAt || (r.status !== 'Waiting' && r.status !== 'Next week'))) return fail('status');
-    /* beta 1.21 (Mauro, 8/12): an expense outside the budget lines is linked to an activity before the approval */
-    if (d.status === 'Approved' && finPart(r.section) === 'S' && (r.items || [r]).some(function (it) { return it.line === 'none' && !it.act; })) return fail('act');
     var orig = r.asked != null ? r.asked : r.amount, appr = null;
     if (d.status === 'Approved' && d.amount != null && d.amount !== '') {
       appr = Math.round(Number(d.amount) * 100) / 100;

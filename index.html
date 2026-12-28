@@ -238,7 +238,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.55';
+var FIN_VERSION = 'beta 1.55.1';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -3798,7 +3798,8 @@ function modal() {
     if (dr.items && dr.month) h += '<div class="s" id="dc-lines">' + dr.items.map(function (it) { return esc(LINE[it.line] ? LINE[it.line].name : it.lineName || it.line) + ' ' + money(it.amount); }).join(' · ') + '</div>';
     h += '<h2 class="heading-3">Budget line</h2>' + (reqBoxes(dr) || '<div class="s m">No budget line yet: not reviewed.</div>') + (dr.quoteFile ? '' : quoteTag(dr));
     var dxl = dr.items || (dr.line === 'none' ? [dr] : []);
-    if (finPart(dr.section) === 'S' && dxl.some(function (it) { return it.line === 'none'; })) h += '<h2 class="heading-3" id="dc-acts-title">Activity of the expenses not in the budget</h2><div class="fin-xacts" id="dc-acts">' + dxl.map(function (it, i) { if (it.line !== 'none') return ''; var o = { r: dr, it: it, i: dr.items ? i : -1 }; return '<div class="fin-xacts__row' + (it.act ? '' : ' need') + '"><div><b>' + esc(it.what) + '</b> <span class="num">' + money(it.amount) + '</span></div>' + (dcan || finReviews(S.me, dr.section) || S.me.admin ? actSelect(o) : '<div class="s">' + esc(it.act ? it.act + ' ' + (it.actName || '') : 'No activity yet') + '</div>') + '</div>'; }).join('') + '</div>';
+    dxl = dxl.filter(function (it) { return it.line === 'none' && it.act; });
+    if (dxl.length) h += '<h2 class="heading-3" id="dc-acts-title">Activity of the expenses not in the budget</h2><div class="fin-xacts" id="dc-acts">' + dxl.map(function (it) { return '<div class="fin-xacts__row"><div><b>' + esc(it.what) + '</b> <span class="num">' + money(it.amount) + '</span></div><div class="s">' + esc(it.act + ' ' + (it.actName || '')) + '</div></div>'; }).join('') + '</div>';
     h += lastOk(dr, reqLines(dr).map(function (x) { return x.line; }));
     h += '<h2 class="heading-3">History of the request</h2>' + histHtml(dr) + '<div class="btns"><button type="button" class="cyp-btn btn" id="dc-print" data-a="printReq" data-id="' + esc(dr.id) + '">' + di('printer') + 'Print the request form</button></div>';
     if (dcan) h += balInfo(dr.section) + mField('Approve, in Kwacha', 'dc-amt', 'amt', 'number', 'min="0" step="0.01" inputmode="decimal"') + err +
