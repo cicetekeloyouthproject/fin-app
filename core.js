@@ -2074,11 +2074,32 @@ function finMails(e) {
   return bad || o.length > 5 ? null : o;
 }
 function finByMail(db, em) { var o = []; for (var i = 0; i < db.users.length; i++) { var x = db.users[i]; if (x.active !== false && !x.deleted && em && (finMails(x.email) || []).indexOf(em) >= 0) o.push(x); } return o; }
+/* what Google says of this sign-in: null when it is not for this app, not verified or too old */
+function finGToken(req, store, g, now) {
+  var t = store.googleCheck(String(req.idToken || '').slice(0, 4000));
+  if (!t || t.aud !== g.client || !t.verified || !(Number(t.exp) * 1000 > Date.parse(now)) || !finMail(t.email)) return null;
+  return { mail: finMail(t.email), hd: String(t.hd || '').toLowerCase() };
+}
+function finGOpen(em, hits, store, now) {
+  var until = Date.parse(now) + FIN_SESS_DAYS * 86400000, body = em + '|' + until;
+  return { ok: true, session: 'g:' + body + '|' + store.hmac(body), email: em, ids: hits.map(function (h) { return h.id; }), until: until };
+}
+/* beta 1.56 (Mauro, 28/12): on a new device an account of cicetekelo.org opens the app without the link. The only call without the key of the link:
+   Google must confirm that the account belongs to our Workspace (hd) and the address must be in People. Everybody else gets an error and no data */
+var FIN_DOMAIN = 'cicetekelo.org';
+function finGStart(req, store) {
+  if (!store.key()) return { ok: false, error: 'key' };
+  var mv = store.moved ? store.moved() : ''; if (mv) return { ok: false, error: 'moved', url: mv };
+  var g = finGoogle(store), now = store.now(); if (!g) return { ok: false, error: 'action' };
+  var t = finGToken(req, store, g, now); if (!t) return { ok: false, error: 'google' };
+  if (t.hd !== FIN_DOMAIN || t.mail.split('@')[1] !== FIN_DOMAIN) return { ok: false, error: 'domain' };
+  var hits = finByMail(store.load() || finNewDb(), t.mail); if (!hits.length) return { ok: false, error: 'not_linked', email: t.mail };
+  var r = finGOpen(t.mail, hits, store, now); r.key = store.key(); return r;
+}
 function finGSignin(db, req, store, g, now) {
   if (!g) return { ok: false, error: 'action' };
-  var t = store.googleCheck(String(req.idToken || '').slice(0, 4000));
-  if (!t || t.aud !== g.client || !t.verified || !(Number(t.exp) * 1000 > Date.parse(now))) return { ok: false, error: 'google' };
-  var em = finMail(t.email); if (!em) return { ok: false, error: 'google' };
+  var t = finGToken(req, store, g, now); if (!t) return { ok: false, error: 'google' };
+  var em = t.mail;
   var hits = finByMail(db, em);
   if (!hits.length && req.user) {
     var x = finFind(db.users, req.user);
@@ -2091,8 +2112,7 @@ function finGSignin(db, req, store, g, now) {
     hits = [x];
   }
   if (!hits.length) return { ok: false, error: 'not_linked', email: em };
-  var until = Date.parse(now) + FIN_SESS_DAYS * 86400000, body = em + '|' + until;
-  return { ok: true, session: 'g:' + body + '|' + store.hmac(body), email: em, ids: hits.map(function (h) { return h.id; }), until: until };
+  return finGOpen(em, hits, store, now);
 }
 function finGSession(cred, store, db, now) {
   var t = String(cred || '').slice(2).split('|'); if (t.length !== 3) return null;
@@ -2100,6 +2120,7 @@ function finGSession(cred, store, db, now) {
   return finByMail(db, finMail(t[0]))[0] || null;
 }
 function finHandle(req, store) {
+  if (req && req.action === 'gstart') return finGStart(req, store);
   if (!req || !store.key() || req.key !== store.key()) return { ok: false, error: 'key' };
   /* beta 1.33: the database was copied to the script of the project's Google account; every phone learns the new address here and goes on there by itself */
   var mv = store.moved ? store.moved() : ''; if (mv) return { ok: false, error: 'moved', url: mv };

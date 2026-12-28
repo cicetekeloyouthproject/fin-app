@@ -238,7 +238,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.55.2';
+var FIN_VERSION = 'beta 1.56';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -489,6 +489,19 @@ function gsiLoad() {
   if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
   if (!gsiLoad.p) gsiLoad.p = new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = res; sc.onerror = function () { gsiLoad.p = null; rej(new Error('gsi')); }; document.head.appendChild(sc); });
   return gsiLoad.p;
+}
+/* beta 1.56: the script of the project and its Google client, for a device that has no link yet. The key comes from the script, only for an account of cicetekelo.org that is in People */
+var FIN_DB = 'https://script.google.com/macros/s/AKfycbwNI3_7nQ7VZzSIJaPy69-AZfzprqfaoGuO0OaEGQHhFK52bl2jXqknlMjvSyRCpK2rkQ/exec', FIN_GCLIENT = '166150307011-am73tt7tuchl77ncu0dhl92jom7v6lm9.apps.googleusercontent.com';
+function gStart(tok, url) {
+  url = url || FIN_DB; S.ui.gwait = true; S.ui.gErr = ''; S.ui.err = ''; render();
+  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'gstart', idToken: tok }), redirect: 'follow' }).then(function (r) { return r.json(); }).then(function (res) {
+    if (S.cfg) return;      /* opened with the link in the meantime */
+    if (res.error === 'moved' && moveOk(url, res.url)) return gStart(tok, res.url);
+    S.ui.gwait = false;
+    if (res.ok) { S.gPend = { ids: res.ids || [], cred: res.session }; return startWith({ mode: 'shared', url: url, key: res.key }); }
+    S.ui.gErr = res.error === 'domain' ? 'This is not a @cicetekelo.org account. Choose your @cicetekelo.org account, or use the link below.' : res.error === 'not_linked' ? res.email + ' is not in CYP FIN yet. Ask the administrator to add it in People.' : res.error === 'google' ? 'Google did not confirm this account. Try again.' : errText(res.error);
+    render();
+  }).catch(function () { if (S.cfg) return; S.ui.gwait = false; S.ui.gErr = 'No internet. Try again.'; render(); });
 }
 /* the button of Google, drawn in #g-btn after each drawing of the login */
 function gsiDraw() {
@@ -1319,11 +1332,13 @@ function lineOptions(code, val) {
 function scrStart() {
   var canPaste = !!(navigator.clipboard && navigator.clipboard.readText);
   return '<main><h1>Open CYP FIN</h1>' +
-    '<div class="cyp-card card"><div>Copy the CYP FIN link from the message you received.</div>' +
-    (canPaste ? '<button type="button" class="cyp-btn cyp-btn--primary btn pri big" data-a="pasteLink">Paste the link</button>' : '') +
+    '<div class="cyp-card card" id="g-card"><div class="b">Cicetekelo account</div><div class="s">Sign in with your address @cicetekelo.org.</div><div id="g-btn" class="fin-gbtn"></div>' +
+    (S.ui.gwait ? '<div class="s m" id="g-wait" role="status">Checking...</div>' : '') + (S.ui.gErr ? '<div class="cyp-banner cyp-banner--danger box err" role="alert" id="g-err">' + di('circle-x') + esc(S.ui.gErr) + '</div>' : '') + '</div>' +
+    '<div class="cyp-card card"><div class="b">Another account (Gmail)</div><div>Copy the CYP FIN link from the message you received.</div>' +
+    (canPaste ? '<button type="button" class="cyp-btn btn" data-a="pasteLink">Paste the link</button>' : '') +
     field('The link', 'st-link', '<input class="cyp-input in" id="st-link" data-f="link" value="' + esc(S.ui.form.link || '') + '" autocomplete="off" autocapitalize="off">') +
     (S.ui.err ? '<div class="cyp-banner cyp-banner--danger box err" role="alert">' + di('circle-x') + '' + esc(S.ui.err) + '</div>' : '') +
-    '<button type="button" class="cyp-btn btn' + (canPaste ? '' : ' cyp-btn--primary pri') + '" data-a="connect">Connect</button></div>' +
+    '<button type="button" class="cyp-btn btn" data-a="connect">Connect</button></div>' +
     '<div class="cyp-card card"><div class="b">No link yet?</div><button type="button" class="cyp-btn btn" data-a="demo">Try the demo</button><div class="s m">Invented data. It stays on this phone.</div>' +
     '<button type="button" class="cyp-btn btn" data-a="localOnly">Use on this phone only</button><div class="s m">For a first test. Other phones will not see it.</div></div>' +
     '<div class="s m center">CYP FIN ' + FIN_VERSION + '</div></main>';
@@ -5232,7 +5247,7 @@ function scrMoreP() {
 }
 
 var SCREENS = { fin: scrFin, mend: scrMend, cdec: scrCdec, review: function () { var h = scrReview(); if (S.ui.form.rid) return h; var b = scrRet(), i = b.indexOf('<div class="cyp-scroll">'), j = b.indexOf('<div class="cyp-scroll">', i + 10), k = h.lastIndexOf('</main>'); return i < 0 || j < 0 || k < 0 ? h : h.slice(0, k) + '<h2 class="heading-2" id="rv-back">Sent back to the requester</h2>' + b.slice(i, j) + h.slice(k); }, drafts: scrDrafts, ov: scrOv, give: scrGive, store: scrStore, bank: scrBank, trf: scrTrf, mplan: scrMonthPlan, rcpt: scrRcpt, dos: scrDos, bud: scrBudHub, year: scrYear, myrc: scrMyRc, set: scrSet, vch: scrVchD, vlist: scrVlist, vedit: scrVedit, reviewOld: scrReview, week: scrWeek, soon: scrSoon, 'new': scrNew, mine: scrMine, decide: scrDec, fund: scrFund, hist: scrHist, rov: scrRov, wkl: scrWkl, ret: scrRet, dead: scrDead, month: scrBud, pay: scrPay, rec: scrRec, over: scrOver, monthly: scrMonthly, plan: scrPlan, more: scrMoreP, all: scrAll, people: scrPeople, depts: scrDepts, budget: scrBudget, comments: scrComments, report: scrReport };
-function render() { render0(); docWatch(); docAhead(); try { gsiDraw(); } catch (e) {} }
+function render() { if (S.ui.screen === 'start') S.gClient = FIN_GCLIENT; render0(); docWatch(); docAhead(); try { gsiDraw(); } catch (e) {} }
 function render0() {
   try { if (S.me) budgetSync(V().settings); } catch (e) {}
   var app = document.getElementById('app'), ae = document.activeElement, keep = ae && ae.id && app.contains(ae) ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd } : null, y = window.scrollY, sheet = app.querySelector('.cyp-sheet__body'), sy = sheet ? sheet.scrollTop : 0, vp0 = document.getElementById('viewer-pages'), vy = vp0 ? vp0.scrollTop / Math.max(1, vp0.scrollHeight) * (vp0.querySelectorAll('img').length) : 0, vz = vp0 ? vp0.querySelector('img').style.width : '';
@@ -5409,6 +5424,11 @@ function startWith(cfg) {
   if (cfg.mode === 'shared') { S.shared = { url: cfg.url, key: cfg.key }; KV.set('shared', S.shared); sendDemoComments(); }
   return hello().then(function (res) {
     S.ui.screen = res && res.ok && res.empty ? 'first' : 'login'; S.ui.form = {}; S.ui.err = ''; S.ui.stream = ''; S.ui.hits = null; S.ui.creds = null;
+    var gp = S.gPend, gl = gp ? gp.ids.filter(function (id) { return !!finFind(S.users, id); }) : []; S.gPend = null;
+    if (gl.length && S.ui.screen === 'login') {
+      if (gl.length === 1) { S.ui.who = gl[0]; return enter(finFind(S.users, gl[0]), gp.cred); }
+      S.ui.stream = 'all'; S.ui.hits = gl; S.ui.creds = {}; gl.forEach(function (id) { S.ui.creds[id] = gp.cred; }); return render();
+    }
     var ses = null; try { ses = JSON.parse(sessionStorage.getItem('fin-session') || 'null'); } catch (e) {}
     var u = ses ? finFind(S.users, ses.id) : null;
     if (u && S.ui.screen === 'login') return enter(u, ses.cred);
@@ -5749,7 +5769,8 @@ var H = {
     }).catch(function () { S.ui.err = 'No internet. Try again.'; render(); });
     enter(u, cr); },
   gToken: function (tok) {
-    if (!tok) return; S.ui.gwait = true; S.ui.err = ''; render();
+    if (!tok) return; if (!S.cfg) return gStart(tok);
+    S.ui.gwait = true; S.ui.err = ''; render();
     call({ action: 'gsignin', idToken: tok }).then(function (res) {
       S.ui.gwait = false;
       if (res.ok && S.ui.who) {
@@ -6736,7 +6757,7 @@ document.addEventListener('keydown', function (ev) {
   if (ev.target && ev.target.tagName === 'DIV' && ev.target.dataset.a && H[ev.target.dataset.a]) { H[ev.target.dataset.a](ev.target, ev); return; }
   if (id === 'lg-pin') H.login(); else if (id === 'st-link') H.connect(); else if (id === 'fa-pin2') H.firstAdmin();
 });
-window.addEventListener('online', function () { sync(); sendDemoComments(); });
+window.addEventListener('online', function () { if (S.ui.screen === 'start') render(); sync(); sendDemoComments(); });
 window.addEventListener('offline', function () { S.online = false; render(); });
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.installEvt = e; });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) { touched = Date.now(); sync(); } });
