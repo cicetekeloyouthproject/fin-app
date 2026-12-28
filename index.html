@@ -238,7 +238,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.54';
+var FIN_VERSION = 'beta 1.55';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -857,7 +857,7 @@ function revPickHtml(f) {
   if (f.toSec !== f.section) { var lv = ''; try { lv = tk ? '' : localStorage.getItem(revKey(f.section)) || ''; } catch (e) {} f.to = rc.some(function (x) { return x.id === lv; }) ? lv : ''; f.toSec = f.section; }
   if (f.to && !rc.some(function (x) { return x.id === f.to; })) f.to = '';
   var edu = finEdu(f.section) && !finIsEduRev(S.me);
-  return fh + field('Who reviews this?', 'rq-to', '<select class="cyp-input in" id="rq-to" data-f="to">' + options([['', tk ? tk.name : edu ? 'The education reviewer' : 'The usual reviewer']].concat(rc.filter(function (x) { return !tk || x.id !== tk.id; }).map(function (x) { return [x.id, x.name + (x.title ? ', ' + x.title : '')]; })), f.to || '') + '</select>', tk ? '' : edu ? 'Education requests go first to the education reviewers.' : 'The app keeps the last one you chose.');
+  return fh + field('Who reviews this?', 'rq-to', '<select class="cyp-input in" id="rq-to" data-f="to">' + options([['', tk ? tk.name : edu ? 'The education reviewer' : 'The usual reviewer']].concat(rc.filter(function (x) { return !tk || tk.ids.length > 1 || tk.ids[0] !== x.id; }).map(function (x) { return [x.id, x.name + (x.title ? ', ' + x.title : '')]; })), f.to || '') + '</select>', tk ? '' : edu ? 'Education requests go first to the education reviewers.' : 'The app keeps the last one you chose.');
 }
 function plainAsk() { var f = S.ui.form; return reviewOn() && !f.emg && (!finFinal(S.me, f.section) || !!finRoute(V().users, S.me, f.section)) && !f.plan && !f.deadline && !f.month; }
 function partNamesAll(pt) { return V().users.filter(function (x) { return x.active !== false && x.role === 'accountant' && finRevParts(x).indexOf(pt) >= 0; }).map(function (x) { return x.name; }); }
@@ -1138,7 +1138,7 @@ function lineBox(lineId, amount, waiting, ref, selfId) {
   h += '<div class="fin-seg" aria-hidden="true">' + (pu > 0 ? '<i class="u" style="width:' + pu + '%"></i>' : '') + (pt > 0 ? '<i class="' + (left < 0 ? 'o' : 't') + '" style="width:' + pt + '%"></i>' : '') + '</div>';
   h += '<div class="fin-figs">' + fig('u', 'Used so far', money(used), L.total > 0 ? pct(used, L.total) + '%' : '') + (waiting ? fig('t', 'This request', a > 0 ? money(a) : '–', a > 0 && L.total > 0 ? pctText(a, L.total) : '') : '') +
     fig('', waiting ? 'Left after it' : 'Left', provNo(L) ? '–' : left >= 0 ? money(left) : 'over ' + money(-left), L.total > 0 && left >= 0 ? pct(left, L.total) + '%' : '', left < 0 && !provNo(L)) + '</div>';
-  h += '<div class="s" id="lb-times-' + esc(lineId) + '">' + (m.asked ? 'Asked ' + plural(m.asked, 'time', 'times') + ' before: ' + [m.ok + ' approved', m.no ? m.no + ' not approved' : '', m.open ? m.open + ' still open' : ''].filter(Boolean).join(', ') + ' · paid ' + plural(m.paidN, 'time', 'times') : 'Never asked before') + '</div>';
+  h += '<div class="s" id="lb-times-' + esc(lineId) + '">' + ((S.me.role === 'director' ? m.asked - m.no : m.asked) ? 'Asked ' + plural(S.me.role === 'director' ? m.asked - m.no : m.asked, 'time', 'times') + ' before: ' + [m.ok + ' approved', m.no && S.me.role !== 'director' ? m.no + ' not approved' : '', m.open ? m.open + ' still open' : ''].filter(Boolean).join(', ') + ' · paid ' + plural(m.paidN, 'time', 'times') : 'Never asked before') + '</div>';
   h += lineChart(L, m.mon, ref, a);
   if (m.pend > 0) { var lp = r2(left - m.pend); h += '<div class="s num">Other requests waiting for a decision: ' + money(m.pend) + (lp < 0 && !provNo(L) ? ' · <span class="cyp-text-danger b">over by ' + money(-lp) + ' if all approved</span>' : '') + '</div>'; }
   if (waiting && L.unit > 0 && L.qty === 1 && L.freq > 1 && amount > L.unit) h += '<div class="s num">' + money(r2(amount - L.unit)) + ' more than ' + (L.freq >= 12 ? 'one month' : 'one time') + ' in the budget (' + money(L.unit) + ').</div>';
@@ -1186,7 +1186,7 @@ function deptsOn() { return V().settings.depts === true; }
 /* beta 1.23: the kind of person decides the tabs: one tab per step, in the order of the work (Mauro, 9/12) */
 function kind() { var r = S.me.role; return r === 'director' ? 'dir' : r === 'viewer' ? 'view' : r === 'vouchers' ? 'eli' : (r === 'accountant' && reviewOn()) || socRev() ? 'rev' : r === 'accountant' ? 'old' : 'head'; }
 function depOn() { return !!S.me && S.me.role === 'accountant' && (S.me.depDir || []).length > 0; }
-function scrCdec() { var l = decList('C').filter(function (r) { return finCanDecide(S.me, r); }); return '<main><h1>Approve commercial</h1><div class="s m" id="cdec-who">When the Director is away you approve these departments: ' + esc((S.me.depDir || []).map(secName).join(', ')) + '. Not the requests you asked or reviewed.</div>' + decTable(l, true) + '</main>'; }
+function scrCdec() { var l = decList('C').filter(function (r) { return finCanDecide(S.me, r); }); return '<main><h1>Approve commercial</h1><div class="s m" id="cdec-who">When the Director is away you approve these departments: ' + esc((S.me.depDir || []).map(secName).join(', ')) + '. Not the requests you asked or reviewed.</div>' + decTable(l, true, function (r) { return finPart(r.section) === 'C' && (S.me.depDir || []).indexOf(r.section) >= 0; }) + '</main>'; }
 function tabsFor() {
   var k = kind(), acc = S.me.role === 'accountant';
   if (k === 'dir') return [['ov', 'Overview'], ['decide', 'To decide'], ['mplan', 'Month plan']].concat(bankTabs(), [['bud', 'Budget'], ['new', 'New request'], ['mine', 'My requests']]);
@@ -1889,7 +1889,7 @@ function revLineOptions(r, val) {
 function kvT(label, val) { return '<tr><th scope="row">' + label + '</th><td>' + val + '</td></tr>'; }
 function statusText(r) { return (PILL[r.status] || PILL.Waiting)[0]; }
 function socRev() { return !!S.me && reviewOn() && S.me.role !== 'director' && S.me.role !== 'viewer' && (finRevParts(S.me).indexOf('S') >= 0 || finRevParts(S.me).indexOf('E') >= 0 || (S.me.role === 'accountant' && !!S.me.stmt)); }
-function inMine(r) { if (r.to) return r.to === S.me.id; return (r.stage ? finRevParts(S.me).indexOf(r.stage) >= 0 : finReviews(S.me, r.section)) || (!!r.rev1 && finRevParts(S.me).indexOf('E') >= 0); }
+function inMine(r) { if (finNamed(r).length) return finNamed(r).indexOf(S.me.id) >= 0; return (r.stage ? finRevParts(S.me).indexOf(r.stage) >= 0 : finReviews(S.me, r.section)) || (!!r.rev1 && finRevParts(S.me).indexOf('E') >= 0); }
 function natureOf(r) { var n = r.nature || (r.emergency ? 'Exceptional' : 'Normal'); return n === 'Normal' ? 'Routine' : n; }
 function natTag(r) { var n = natureOf(r); return n === 'Routine' ? 'Routine' : '<span class="cyp-tag cyp-tag--' + (n === 'Emergency' ? 'danger' : 'warn') + '">' + n + '</span>'; }
 function byOf(r) { return r.byName + (r.behalf ? ' for ' + r.behalf : ''); }
@@ -1931,6 +1931,14 @@ function simTable(r, lines, id) {
   var all = L.length; L = L.slice(0, 12);
   return h + '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="' + id + '"><thead><tr><th scope="col" class="fin-d">Asked</th><th scope="col">Request</th><th scope="col">Line</th><th scope="col" class="num">Asked</th><th scope="col" class="num">Approved</th><th scope="col">Decision</th></tr></thead><tbody>' +
     L.map(function (x) { var dn = x.status === 'Approved' || x.status === 'Paid'; return '<tr><td class="fin-d">' + day(dayOf(x.created)) + '</td><td>' + esc(x.what) + '<div class="s m">' + reqNo(x) + ' · ' + esc(secName(x.section)) + '</div></td><td>' + lineCell(x) + '</td><td class="num">' + kw(askedOf(x)) + '</td><td class="num">' + (dn ? kw(x.amount) : '–') + '</td><td class="fin-txt">' + esc(statusText(x)) + (x.decidedBy && x.decidedAt ? '<div class="s m">' + esc(x.decidedBy) + ', ' + day(finToday(x.decidedAt)) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+}
+/* for who decides: the last ones approved on the same budget line, with the price paid then (Stefano, 28/12) */
+function lastOk(r, lines) {
+  var rl = realLines(lines), L = simOf(r, lines).filter(function (x) { return x.status === 'Approved' || x.status === 'Paid'; }).sort(function (a, b) { return String(a.decidedAt || a.created) < String(b.decidedAt || b.created) ? 1 : -1; });
+  var h = '<h2 class="heading-3" id="dc-last-h">' + (rl.length ? 'Approved before on ' + (rl.length > 1 ? 'these budget lines' : 'this budget line') : 'Approved before, similar') + '</h2>'; if (!L.length) return h + '<div class="s m" id="dc-last-none">Nothing yet.</div>';
+  var one = function (it) { return it.qty != null && it.price > 0 ? kw(it.qty) + (it.unit ? ' ' + esc(it.unit) : '') + ' at ' + kw(it.price) : ''; };
+  return h + '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="dc-last"><thead><tr><th scope="col">Request</th><th scope="col">Approved</th><th scope="col" class="num">Amount</th></tr></thead><tbody>' + L.slice(0, 3).map(function (x) {
+    var its = x.items || [], sub = its.length === 1 ? one(its[0]) : its.length ? plural(its.length, 'item', 'items') : ''; return '<tr><td>' + esc(x.what) + '<div class="s m">' + reqNo(x) + (sub ? ' · ' + sub : '') + '</div></td><td>' + (x.decidedAt ? day(finToday(x.decidedAt)) : '–') + '</td><td class="num">' + kw(x.amount) + '</td></tr>'; }).join('') + '</tbody></table></div>';
 }
 /* earlier requests: on the same budget lines, or with a shared word, already decided */
 function prevOf(r, lines) {
@@ -2040,7 +2048,7 @@ function revList() {
     if (dupsOf(r).length) fl.push('<span class="cyp-tag cyp-tag--warn">Possible duplicate</span>');
     if (r.emergency) fl.push('<span class="cyp-tag cyp-tag--warn">Short notice</span>');
     if (r.rvDraft) fl.push('<span class="cyp-tag">' + (r.rvDraft.first ? 'Reviewed by ' + esc(r.rvDraft.by) : 'Draft') + '</span>');
-    if (r.to === S.me.id) fl.push('<span class="cyp-tag">Sent to you</span>');
+    if (finNamed(r).indexOf(S.me.id) >= 0) fl.push('<span class="cyp-tag">Sent to you</span>');
     h += '<tr class="tap cyp-tr--link"' + lk('revOpen', r.id) + '><td><b>' + esc(r.what) + '</b><div class="s m">' + reqNo(r) + ' · ' + esc(secName(r.section)) + subAsk(r) + ' · ' + esc(byOf(r)) + '</div></td>' + tdAsk(r) + '<td>' + day(r.needed) + '</td><td class="num">' + kw(r.amount) + '</td><td>' + (fl.join(' ') || '–') + '</td><td class="cyp-table__go">' + goIcon() + '</td></tr>';
   });
   return h + '</tbody></table></div>' + eduTable() + revDone() + '</main>';
@@ -2078,7 +2086,7 @@ function scrCheck(r) {
 function revWhere(r) {
   var U = V().users, me = S.me;
   return {
-    dir: r.stage !== 'E' && (finIsFin(me) || !r.to),
+    dir: r.stage !== 'E' && (finIsFin(me) || !finNamed(r).length),
     pass: U.filter(function (x) { return finIsRev(x) && x.id !== me.id && x.id !== r.by && (r.stage === 'E' ? finIsEduRev(x) : finTakes(x, r.section)); }),
     next: r.stage === 'E' ? U.filter(function (x) { return finIsRev(x) && finIsFin(x) && finTakes(x, r.section) && x.id !== r.by && x.id !== me.id; }) : []
   };
@@ -2158,7 +2166,7 @@ function scrReview() {
   h += '<section class="cyp-card card fin-zone" id="rv-z4"><h2 class="heading-3">4. Send</h2>';
   if (S.ui.err) h += '<div class="cyp-banner cyp-banner--danger box err" role="alert">' + di('circle-x') + '' + esc(S.ui.err) + '</div>';
   var rw = revWhere(r), passH = rw.pass.length ? field('Send to another reviewer', 'rv-pass', '<select class="cyp-input in" id="rv-pass" data-f="rpass">' + options([['', 'Choose']].concat(rw.pass.map(function (x) { return [x.id, x.name + (x.title ? ', ' + x.title : '')]; })), f.rpass || '') + '</select>', 'Your review goes with it: the other reviewer starts from it.') + '<button type="button" class="cyp-btn btn' + (rw.dir || r.stage === 'E' ? '' : ' cyp-btn--primary cyp-btn--block big pri') + '" id="rv-passbtn" data-a="revPass">Send to this reviewer</button>' : '';
-  if (r.stage === 'E') h += rw.next.length ? field('Who checks the money', 'rv-nextrev', '<select class="cyp-input in" id="rv-nextrev" data-f="rnext">' + options([['', (finTick(V().settings, V().users, r.by, r.section, r.forAct, 'F') || { name: 'Any finance reviewer' }).name]].concat(rw.next.map(function (x) { return [x.id, x.name]; })), f.rnext || '') + '</select>') : '';
+  if (r.stage === 'E') h += rw.next.length ? field('Who checks the money', 'rv-nextrev', '<select class="cyp-input in" id="rv-nextrev" data-f="rnext">' + options([['', finTicks(V().settings, V().users, r.by, r.section, r.forAct, 'F').map(function (x) { return x.name; }).join(' or ') || 'Any finance reviewer']].concat(rw.next.map(function (x) { return [x.id, x.name]; })), f.rnext || '') + '</select>') : '';
   var mainB = r.stage === 'E' ? '<button type="button" class="cyp-btn cyp-btn--primary cyp-btn--block btn big pri" data-a="revSend">Forward to the finance review</button>' : rw.dir ? '<button type="button" class="cyp-btn cyp-btn--primary cyp-btn--block btn big pri" data-a="revSend">Forward to the Director</button>' : '<div class="s m" id="rv-nodir">A finance reviewer sends it to the Director. Choose who.</div>';
   return h + mainB + (rw.dir || r.stage === 'E' ? passH : '') + (!rw.dir && r.stage !== 'E' ? passH : '') +
     '<div class="btns"><button type="button" class="cyp-btn btn" data-a="revBack">Return to ' + esc(byOf(r)) + '</button><button type="button" class="cyp-btn btn" data-a="revDraft">Save draft</button></div>' +
@@ -2184,7 +2192,7 @@ function scrRov() {
 }
 /* ---------- Weekly expenditure list (the Monday list) ---------- */
 /* the reviewer who sent a request to the Director can change its priority until the Director decides (Clement, 1/12) */
-function prioMine(r) { return r.by !== S.me.id && !!r.revAt && (r.status === 'Waiting' || r.status === 'Next week') && (r.stage ? finRevParts(S.me).indexOf(r.stage) >= 0 : finFinal(S.me, r.section)); }
+function prioMine(r) { return r.by !== S.me.id && !!r.revAt && (r.status === 'Waiting' || r.status === 'Next week') && finAtStep(S.me, r); }
 var WK_GROUPS = [['', 'No grouping'], ['dept', 'Department'], ['line', 'Budget line'], ['prio', 'Priority'], ['nat', 'Nature'], ['need', 'Week needed']];
 function wkKey(r, g) {
   if (g === 'dept') return secName(r.section);
@@ -2598,7 +2606,7 @@ function scrDec() {
     if (part === 'C') {
       var cl = decList('C').filter(inView('C', acct));
       var cframe = weekBoard('C', acct) + (acct ? '' : acctTable('C', false, 'dec-accts') + comScen(cl, 'dec-cscen'));
-      var chead = '<h2 class="heading-3" id="dec-list-title">To decide</h2>' + decTable(cl, can);
+      var chead = '<h2 class="heading-3" id="dec-list-title">To decide</h2>' + decTable(cl, can, inView('C', acct));
       if (!isWide()) return h + comStrip(acct) + chead + fold('dec-money', 'The week and the accounts', cframe, decSum(cl)) + trackTable('C', acct) + '</main>';
       return h + comStrip(acct) + cframe + chead + trackTable('C', acct) + '</main>';
     }
@@ -2611,8 +2619,8 @@ function scrDec() {
       sc = '<h2 class="heading-3" id="scen-title">Approve by priority</h2>' + scenTable(d.scen, 'scen') +
         '<div class="btns">' + (can ? '<button type="button" class="cyp-btn btn" id="scen-ok" data-a="scenOpen">Approve a scenario</button>' : '') + '<button type="button" class="cyp-btn btn" id="scen-pick" data-a="pickOpen">Choose for Custom' + (nsel ? ' (' + nsel + ')' : '') + '</button></div>';
     }
-    if (!isWide()) return h + '<h2 class="heading-3" id="dec-list-title">To decide</h2>' + decTable(d.list, can) + fold('dec-money', 'The week and the scenarios', weekBoard('S', '') + sc, decSum(d.list)) + semg + trackTable('S', '') + '</main>';
-    return h + semg + '<h2 class="heading-3" id="dec-list-title">To decide</h2>' + decTable(d.list, can) + sc + trackTable('S', '') + '</main>';
+    if (!isWide()) return h + '<h2 class="heading-3" id="dec-list-title">To decide</h2>' + decTable(d.list, can, inView('S', '')) + fold('dec-money', 'The week and the scenarios', weekBoard('S', '') + sc, decSum(d.list)) + semg + trackTable('S', '') + '</main>';
+    return h + semg + '<h2 class="heading-3" id="dec-list-title">To decide</h2>' + decTable(d.list, can, inView('S', '')) + sc + trackTable('S', '') + '</main>';
   }
   return scrDecOld();
 }
@@ -2622,7 +2630,7 @@ function scrDecOld() {
   if (part === 'C') {
     h += '<button type="button" class="cyp-btn btn" id="dec-soc" data-a="decPart" data-id="S">' + di('chevron-left') + 'Back to the social part</button>';
     h += acctTable('C', false, 'dec-accts') + comScen(com, 'dec-cscen');
-    return h + decTable(com, can) + '</main>';
+    return h + decTable(com, can, inView('C', '')) + '</main>';
   }
   var L = trackList(), late = L.filter(function (o) { return o.w.late; }).length;
   h += '<table class="cyp-table" id="dec-sum"><caption>This week</caption><thead><tr><th scope="col"><span class="fin-sr">What</span></th><th scope="col" class="num">Requests</th><th scope="col" class="num">Kwacha</th></tr></thead><tbody>' +
@@ -2637,7 +2645,7 @@ function scrDecOld() {
     if (d.avail == null) h += '<div class="s m">Cash not known: write the money received or the cash counted in Funding.</div>';
     h += '<div class="btns">' + (can ? '<button type="button" class="cyp-btn btn" id="scen-ok" data-a="scenOpen">Approve a scenario</button>' : '') + '<button type="button" class="cyp-btn btn" id="scen-pick" data-a="pickOpen">Choose for Custom' + (nsel ? ' (' + nsel + ')' : '') + '</button></div>';
   }
-  h += '<h2 class="heading-3" id="dec-list-title">Requests to decide</h2>' + decTable(d.list, can);
+  h += '<h2 class="heading-3" id="dec-list-title">Requests to decide</h2>' + decTable(d.list, can, inView('S', ''));
   if (com.length) h += '<button type="button" class="cyp-btn btn" id="dec-com" data-a="decPart" data-id="C">Commercial part: ' + plural(com.length, 'request', 'requests') + ' · ' + money(sumR(com)) + goIcon() + '</button>';
   h += trackTable();
   return h + '</main>';
@@ -2680,8 +2688,8 @@ function decCard(r, can) {
       '<button type="button" class="cyp-btn btn" data-a="quickNote" data-id="' + esc(r.id) + '" data-k="Next week">Next week</button>' +
       '<button type="button" class="cyp-btn cyp-btn--primary btn pri" data-a="quickOk" data-id="' + esc(r.id) + '">' + di('check') + 'Approve ' + moneyR(rec) + '</button></div></td>' : '') + '</tr>';
 }
-function decTable(list, can) {
-  var wk = finWeekKey(today()), doneAll = V().requests.filter(function (r) { return (r.status === 'Approved' || r.status === 'Paid' || r.status === 'Next week' || r.status === 'Not approved' || r.status === 'To revise' || (r.status === 'Review' && r.noteBy === 'director')) && r.decidedAt && finWeekKey(finToday(r.decidedAt)) === wk; });
+function decTable(list, can, mine) {
+  var wk = finWeekKey(today()), doneAll = V().requests.filter(function (r) { return (r.status === 'Approved' || r.status === 'Paid' || r.status === 'Next week' || r.status === 'Not approved' || r.status === 'To revise' || (r.status === 'Review' && r.noteBy === 'director')) && r.decidedAt && finWeekKey(finToday(r.decidedAt)) === wk && (!mine || mine(r)); });
   var all = list; list = decFilt(all);
   var fon = S.ui.form.qDept || S.ui.form.qLine || S.ui.form.qPrio || S.ui.form.qNat || S.ui.form.qAdv;
   var h = fold('dec-filt', 'Filter', decFilters(all.concat(doneAll)), fon ? 'on' : '') + '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="dec-list"><caption>' + (list.length === all.length ? 'Requests to decide' : 'Requests to decide · ' + list.length + ' of ' + all.length + ' shown') + '</caption><thead><tr><th scope="col">Request</th>' + thAsk() + '<th scope="col">Line</th><th scope="col" class="num">' + (isWide() ? 'Amount' : 'Asked') + '</th><th scope="col" class="num">Recom.</th><th scope="col">Prio</th><th scope="col">Nature</th><th scope="col">Budget</th><th scope="col">Reviewer</th><th class="cyp-table__go"><span class="fin-sr">Open</span></th></tr></thead><tbody>';
@@ -3650,7 +3658,7 @@ function scrPeople() {
     h += '<h2 class="heading-3 fin-group" id="pg-' + g[0] + '">' + g[1] + ' <span class="s m">· ' + g[2] + ' · ' + L.length + '</span></h2><div class="fin-plist">' + L.map(line).join('') + '</div>' + (g[0] === 'accountant' ? '@@DEPTS@@' : '');
   });
   var deptsH = !reviewOn() ? '' : '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="pp-depts"><thead><tr><th scope="col">Department</th><th scope="col">Reviewed by, before the Director</th></tr></thead><tbody>' +
-    DEPT_CODES.map(function (c) { var w = dpOwn(c, '', 'E') || dpOwn(c, '', 'F'); return '<tr><td>' + esc(secName(c)) + (finPart(c) === 'C' ? ' <span class="s m">· commercial</span>' : '') + '</td><td class="fin-txt">' + (w ? '<b>' + esc(dpText(c)) + '</b>' : esc(dpText(c)) + ' <span class="s m">· by default</span>') + '</td></tr>'; }).join('') + '</tbody></table></div><div class="s m">To change it: Settings, Departments and reviewers. By default: education to the education reviewer, then the social one; the others to the social reviewer. A reviewer never reviews his own request.</div>';
+    DEPT_CODES.map(function (c) { var w = dpOwn(c, '', 'E').length || dpOwn(c, '', 'F').length; return '<tr><td>' + esc(secName(c)) + (finPart(c) === 'C' ? ' <span class="s m">· commercial</span>' : '') + '</td><td class="fin-txt">' + (w ? '<b>' + esc(dpText(c)) + '</b>' : esc(dpText(c)) + ' <span class="s m">· by default</span>') + '</td></tr>'; }).join('') + '</tbody></table></div><div class="s m">To change it: Settings, Departments and reviewers. By default: education to the education reviewer, then the social one; the others to the social reviewer. A reviewer never reviews his own request.</div>';
   var dfold = deptsH ? '<div id="pg-depts">' + foldAll('pp-depts', 'Who reviews each department', deptsH, '') + '</div>' : '';
   var dfold = deptsH ? '<div id="pg-depts">' + foldAll('pp-depts', 'Who reviews each department', deptsH, '') + '</div>' : '';
   h = h.indexOf('@@DEPTS@@') >= 0 ? h.replace('@@DEPTS@@', dfold) : h + dfold;
@@ -3757,7 +3765,7 @@ function modal() {
   }
   if (x.type === 'rvsee') {
     var sr = finFind(V().requests, x.id); if (!sr) { S.ui.modal = null; return ''; }
-    var lat = laterOf(sr), canBack = (sr.status === 'Waiting' || sr.status === 'Next week') && sr.revAt && sr.items && (sr.stage ? finRevParts(S.me).indexOf(sr.stage) >= 0 : finFinal(S.me, sr.section)) && sr.by !== S.me.id;
+    var lat = laterOf(sr), canBack = (sr.status === 'Waiting' || sr.status === 'Next week') && sr.revAt && sr.items && finAtStep(S.me, sr) && sr.by !== S.me.id;
     h += '<div class="row"><h1>' + reqNo(sr) + '</h1>' + (lat ? '<span class="cyp-tag">Postponed</span>' : pill(sr)) + '</div><div class="b">' + esc(sr.what) + '</div><table class="cyp-table fin-reqs fin-kv" id="sv-kv"><tbody>' +
       kvT('Department', esc(secName(sr.section))) + kvT('Asked by', esc(byOf(sr)) + ', ' + day(dayOf(sr.created))) + kvT('Needed', day(sr.needed)) + kvT('Asked', money(askedOf(sr))) +
       (sr.rec != null ? kvT('Recommended', '<b>' + money(sr.rec) + '</b>') : '') + (sr.revBy ? kvT('Priority', esc(sr.prio || '–')) + kvT('Nature', natureOf(sr)) + kvT('Advice', sr.revRec === 'no' ? '<span class="cyp-text-danger b">Do not approve</span>' : 'Approve') : '') +
@@ -3791,7 +3799,7 @@ function modal() {
     h += '<h2 class="heading-3">Budget line</h2>' + (reqBoxes(dr) || '<div class="s m">No budget line yet: not reviewed.</div>') + (dr.quoteFile ? '' : quoteTag(dr));
     var dxl = dr.items || (dr.line === 'none' ? [dr] : []);
     if (finPart(dr.section) === 'S' && dxl.some(function (it) { return it.line === 'none'; })) h += '<h2 class="heading-3" id="dc-acts-title">Activity of the expenses not in the budget</h2><div class="fin-xacts" id="dc-acts">' + dxl.map(function (it, i) { if (it.line !== 'none') return ''; var o = { r: dr, it: it, i: dr.items ? i : -1 }; return '<div class="fin-xacts__row' + (it.act ? '' : ' need') + '"><div><b>' + esc(it.what) + '</b> <span class="num">' + money(it.amount) + '</span></div>' + (dcan || finReviews(S.me, dr.section) || S.me.admin ? actSelect(o) : '<div class="s">' + esc(it.act ? it.act + ' ' + (it.actName || '') : 'No activity yet') + '</div>') + '</div>'; }).join('') + '</div>';
-    h += simHead(reqLines(dr).map(function (x) { return x.line; }), 'h2') + simTable(dr, reqLines(dr).map(function (x) { return x.line; }), 'dc-sim');
+    h += lastOk(dr, reqLines(dr).map(function (x) { return x.line; }));
     h += '<h2 class="heading-3">History of the request</h2>' + histHtml(dr) + '<div class="btns"><button type="button" class="cyp-btn btn" id="dc-print" data-a="printReq" data-id="' + esc(dr.id) + '">' + di('printer') + 'Print the request form</button></div>';
     if (dcan) h += balInfo(dr.section) + mField('Approve, in Kwacha', 'dc-amt', 'amt', 'number', 'min="0" step="0.01" inputmode="decimal"') + err +
       '<div class="btns"><button type="button" class="cyp-btn cyp-btn--no btn" data-a="decNote" data-id="Not approved">No</button>' +
@@ -4041,14 +4049,14 @@ function modal() {
   if (x.type === 'deptoff') h += '<h1>Delete ' + esc(secName(x.id)) + '?</h1><div>Nobody can ask for this department any more. This works only when it has no request and no budget.</div>' + err + '<div class="btns"><button type="button" class="cyp-btn cyp-btn--no btn" id="dw-off" data-a="dpOffYes">Delete</button>' + close + '</div>';
   if (x.type === 'balwhy') h += balWin(x, close);
   if (x.type === 'dacct') {
-    var dl0 = lineAccts(x.sec), da0 = x.id ? dl0.map(function (o) { return o.a; }).filter(function (a) { return a.id === x.id; })[0] : null, dw = dl0.filter(function (o) { return o.a.amt != null; }), dln = acctLine(x.sec), lone = dln && canBal() && dl0.length === (da0 ? 1 : 0), gone = da0 || (x.fill && lone);
+    var dl0 = lineAccts(x.sec), da0 = x.id ? dl0.map(function (o) { return o.a; }).filter(function (a) { return a.id === x.id; })[0] : null, dw = dl0.filter(function (o) { return o.a.amt != null; }), dln = acctLine(x.sec), lone = dln && canBal() && dl0.length === (da0 ? 1 : 0) && (!da0 || da0.name === dln.name), gone = da0 || (x.fill && lone);
     if (x.ask && gone) { var gn = da0 ? da0.name : acctName(x.sec), ga = da0 ? da0.amt : (acctLog(x.sec).slice(-1)[0] || {}).amount;
-      h += '<h1>Delete ' + esc(gn) + '?</h1><div>' + (ga == null ? '' : lone ? 'Its balance of K ' + balK(ga) + ' is deleted too. ' : 'K ' + balK(ga) + ' comes off the total of ' + esc(acctName(x.sec)) + '. ') + (lone && acctName(x.sec) !== gn ? 'The line ' + esc(acctName(x.sec)) + ' is deleted too. ' : '') + 'You cannot undo this.</div>' + err + '<div class="btns"><button type="button" class="cyp-btn cyp-btn--no btn" id="da-off" data-a="dacctDel">Delete</button>' + close + '</div>'; }
+      h += '<h1>Delete ' + esc(gn) + '?</h1><div>' + (ga == null ? '' : lone ? 'Its balance of K ' + balK(ga) + ' is deleted too. ' : 'K ' + balK(ga) + ' comes off the total of ' + esc(acctName(x.sec)) + '. ') + 'You cannot undo this.</div>' + err + '<div class="btns"><button type="button" class="cyp-btn cyp-btn--no btn" id="da-off" data-a="dacctDel">Delete</button>' + close + '</div>'; }
     else if (x.edit) h += '<h1>' + (da0 || x.fill ? 'Change the account' : 'Add an account') + '</h1>' + (x.sec ? '<div class="s m">' + esc(acctName(x.sec)) + '</div>' : '<div class="cyp-field field"><label for="da-line">Account line</label><span class="cyp-field__help">The part of the work that uses this money.</span><select class="cyp-input in" id="da-line" data-m="to" data-r="1">' + options([['', 'Choose']].concat(FIN_ACCTS.map(function (a) { return [a[0], a[1]]; })), m.to || '') + '</select></div>') + mField('Name of the account', 'da-name', 'name', 'text', 'maxlength="60" autocomplete="off"') + mField('Account number', 'da-no', 'no', 'text', 'maxlength="40" autocomplete="off" inputmode="numeric"') + mField('Bank', 'da-bank', 'bank', 'text', 'maxlength="60" autocomplete="off"') +
       mSelect('Category', 'da-cat', 'cat', [['', 'Choose']].concat(FIN_ACCT_CATS.map(function (c) { return [c, c]; }))) +
       (da0 ? mSelect('Line of the table', 'da-to', 'to', FIN_ACCTS.map(function (a) { return [a[0], a[1]]; })) : '') +
       mField('Money on the statement, in Kwacha', 'da-amt', 'amt', 'number', 'step="any" inputmode="decimal"', 'Leave it empty if you do not know it yet.') + mField('Read on', 'da-day', 'day', 'date', 'max="' + today() + '"') + err +
-      '<div class="btns"><button type="button" class="cyp-btn cyp-btn--primary btn pri" id="da-save" data-a="dacctSave">Save</button>' + (gone ? '<button type="button" class="cyp-btn btn" id="da-del" data-a="dacctAsk">Delete</button>' : '') + (da0 && dln && canBal() && !(lone && da0.name === dln.name) ? '<button type="button" class="cyp-btn btn" id="da-chg" data-a="acctLineEdit" data-id="' + esc(x.sec) + '">Change the line</button>' : '') + close + '</div>';
+      '<div class="btns"><button type="button" class="cyp-btn cyp-btn--primary btn pri" id="da-save" data-a="dacctSave">Save</button>' + (gone ? '<button type="button" class="cyp-btn btn" id="da-del" data-a="dacctAsk">Delete</button>' : '') + (da0 && dln && canBal() ? '<button type="button" class="cyp-btn btn" id="da-chg" data-a="acctLineEdit" data-id="' + esc(x.sec) + '">Change the line</button>' : '') + close + '</div>';
     else {
       h += '<h1>' + esc(acctName(x.sec)) + '</h1><div class="s m">The bank accounts of this line and the money on Monday morning.</div>' +
         (dl0.length ? '<div class="list" id="da-list">' + dl0.map(function (o) { var a = o.a; return '<button type="button" class="cyp-btn btn user" data-a="dacctEdit" data-id="' + esc(a.id) + '" data-sec="' + esc(o.k) + '"><span class="fin-grow"><span class="b" style="display:block">' + esc(a.name) + '</span><span class="s m">' + esc([a.no, a.bank, a.cat].filter(Boolean).join(' · ')) + '</span></span><span class="num b">' + (a.amt != null ? kw(a.amt) + '<span class="s m" style="display:block">' + d3(a.day) + '</span>' : 'not written') + '</span></button>'; }).join('') + '</div><div class="row b" id="da-total"><span>Total' + (dw.length < dl0.length ? ' of the ' + dw.length + ' written' : '') + '</span><span class="num">' + kw(r2(dw.reduce(function (n, o) { return n + o.a.amt; }, 0))) + '</span></div>' : '<div class="s m" id="da-none">No account yet.</div>') +
@@ -5061,18 +5069,17 @@ function mbWin(x, err, close) {
 }
 /* ---------- Departments and reviewers ---------- */
 function dpCan() { return !!S.me && (S.me.admin || S.me.role === 'director'); }
-function dpRevs(step) { return V().users.filter(function (x) { return finIsRev(x) && (step === 'E' ? finIsEduRev(x) : finIsFin(x) && ['S', 'C'].some(function (pt) { return finRevParts(x).indexOf(pt) >= 0; })); }).sort(function (a, b) { return a.name < b.name ? -1 : 1; }); }
-/* the tick of a department, a part or a line as it is written; a reviewer set before on his profile counts for the department */
+function dpRevs(step) { return V().users.filter(function (x) { return finIsRev(x) && finTickOk(x, '', step); }).sort(function (a, b) { return a.name < b.name ? -1 : 1; }); }
+/* the ticks of a department, a part or a line as they are written; a department set before on a profile shows who gets it today */
 function dpOwn(code, k, step) {
-  var m = (V().settings.revMap || {})[code], t = k ? ((m && m.acts) || {})[k] : m; if (t && t[step]) return t[step];
-  if (!k) { var a = finAssigned(V().users, code, ''); if (a && step === (finTickOk(a, code, 'E') ? 'E' : 'F')) return a.id; } return '';
+  var m = (V().settings.revMap || {})[code], t = k ? ((m && m.acts) || {})[k] : m, l = finTickIds((t || {})[step]).filter(function (id) { var x = finFind(V().users, id); return x && finTickOk(x, code, step); });
+  return l.length || k ? l : finTickIds(finTickSeed(V().users, code)[step]);
 }
 function dpNames(pt) { return partNamesAll(pt).join(' or '); }
 /* in words: where a request goes */
 function dpText(code, act) {
-  var st = V().settings, us = V().users, f0 = finTick(st, us, '', code, act, 'F'), own = dpOwn(code, '', 'F'), f = f0 ? f0.name : !f0 && own && finFind(us, own) && finTickOk(finFind(us, own), code, 'F') ? finFind(us, own).name : '';
-  if (!finEdu(code)) return f || dpNames(finRoute(us, { id: '', reviews: [], revBy: '' }, code)) || 'Straight to the Director';
-  var e0 = finTick(st, us, '', code, act, 'E'), eo = dpOwn(code, '', 'E'), e = e0 ? e0.name : eo && finFind(us, eo) && finTickOk(finFind(us, eo), code, 'E') ? finFind(us, eo).name : dpNames('E'); f = f || dpNames('S');
+  var st = V().settings, us = V().users, nm = function (step) { var l = finTicks(st, us, '', code, act, step); if (!l.length) l = dpOwn(code, '', step).map(function (id) { return finFind(us, id); }); return l.map(function (x) { return x.name; }).join(' or '); };
+  var w = finRoute(us, { id: '', reviews: [], revBy: '' }, code), e = nm('E') || (finEdu(code) ? dpNames('E') : ''), f = nm('F') || dpNames(finEdu(code) || w === 'E' ? 'S' : w);
   return e && f ? e + ', then ' + f : e || f || 'Straight to the Director';
 }
 function dpActs(code) { var o = []; if (SEC[code]) SEC[code].lines.forEach(function (l) { if (l.act && o.indexOf(l.act) < 0) o.push(l.act); }); return o; }
@@ -5081,20 +5088,19 @@ function dpLineName(l) { return l.act && l.name.indexOf(l.act + ': ') === 0 ? l.
 function dpCells(code, k, p, n, E, F) {
   var me = !!S.me.admin, one = function (x, step) {
     var id = 'dp-' + code + '-' + (k || 'all').replace(/[^A-Za-z0-9]/g, '_') + '-' + step + '-' + x.id;
-    if (!finTickOk(x, code, step)) return '<td class="fin-dp__c fin-nil"></td>';
-    return '<td class="fin-dp__c"><div class="cyp-checklist"><label class="fin-dp__l"><input type="checkbox" id="' + esc(id) + '" data-tick="' + esc(code) + '" data-k="' + esc(k) + '" data-p="' + esc(p) + '" data-n="' + esc(n) + '" data-step="' + step + '" data-uid="' + esc(x.id) + '"' + (dpOwn(code, k, step) === x.id ? ' checked' : '') + (me ? '' : ' disabled') + '><span class="fin-dp__n">' + esc(x.name) + (step === 'E' ? ', first review' : '') + '</span></label></div></td>';
+    return '<td class="fin-dp__c"><div class="cyp-checklist"><label class="fin-dp__l"><input type="checkbox" id="' + esc(id) + '" data-tick="' + esc(code) + '" data-k="' + esc(k) + '" data-p="' + esc(p) + '" data-n="' + esc(n) + '" data-step="' + step + '" data-uid="' + esc(x.id) + '"' + (dpOwn(code, k, step).indexOf(x.id) >= 0 ? ' checked' : '') + (me ? '' : ' disabled') + '><span class="fin-dp__n">' + esc(x.name) + (step === 'E' ? ', first review' : '') + '</span></label></div></td>';
   };
   return E.map(function (x) { return one(x, 'E'); }).join('') + F.map(function (x) { return one(x, 'F'); }).join('');
 }
 function dpHead(first, E, F, more) {
-  return '<thead>' + (E.length ? '<tr><td></td><th scope="colgroup" colspan="' + E.length + '" class="fin-dp__h">First review, education</th><th scope="colgroup" colspan="' + Math.max(1, F.length) + '" class="fin-dp__h">Review</th><td colspan="' + (more ? 3 : 1) + '"></td></tr>' : '') +
+  return '<thead>' + (E.length ? '<tr><td></td><th scope="colgroup" colspan="' + E.length + '" class="fin-dp__h">First review</th><th scope="colgroup" colspan="' + Math.max(1, F.length) + '" class="fin-dp__h">Review</th><td colspan="' + (more ? 3 : 1) + '"></td></tr>' : '') +
     '<tr><th scope="col">' + first + '</th>' + E.concat(F).map(function (x) { return '<th scope="col" class="fin-dp__c">' + esc(x.name) + '</th>'; }).join('') + '<th scope="col" class="fin-dp__w">Goes to</th>' + (more || '') + '</tr></thead>';
 }
 function scrDepts() {
   if (!dpCan()) return '<main><h1>Departments and reviewers</h1><div class="s">Only the Director and the administrator see this page.</div></main>';
   var f = S.ui.form, code = f.dpSec; if (code && DEPT_CODES.indexOf(code) >= 0) return scrDept(code);
   var E = dpRevs('E'), F = dpRevs('F'), y = FIN_BUDGET.year, L = DEPT_CODES.filter(function (c) { return !finOldDept(c); });
-  var h = '<main><div class="row" style="align-items:center"><h1>Departments and reviewers</h1><button type="button" class="cyp-btn btn" data-a="back">Back</button></div><div class="s m" id="dp-how">' + (S.me.admin ? 'Tick who reviews each department. New requests go to that person on their own. With no tick they go to the usual reviewers. ' : 'The administrator ticks who reviews. ') + 'Tap a department to open its budget lines and its budget.</div>';
+  var h = '<main><div class="row" style="align-items:center"><h1>Departments and reviewers</h1><button type="button" class="cyp-btn btn" data-a="back">Back</button></div><div class="s m" id="dp-how">' + (S.me.admin ? 'Tick who reviews each department. New requests go to that person on their own. With two people ticked, the first who reviews it sends it on. With no tick they go to the usual reviewers. ' : 'The administrator ticks who reviews. ') + 'Tap a department to open its budget lines and its budget.</div>';
   if (S.ui.err) h += '<div class="cyp-banner cyp-banner--danger box bad" role="alert">' + di('triangle-alert') + esc(S.ui.err) + '</div>';
   h += '<div class="btns"><button type="button" class="cyp-btn btn fin-wauto" id="dp-new" data-a="dpNew">Add a department</button></div>';
   h += '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs fin-stack fin-mb fin-dp" id="dp-list">' + dpHead('Department', E, F, '<th scope="col" class="num">Budget ' + y + '</th><th class="cyp-table__go"><span class="fin-sr">Open</span></th>');
@@ -5109,12 +5115,12 @@ function scrDepts() {
 }
 /* one department: who reviews its lines, its budget, its name */
 function scrDept(code) {
-  var f = S.ui.form, E = finEdu(code) ? dpRevs('E') : [], F = dpRevs('F').filter(function (x) { return finTickOk(x, code, 'F'); }), sec = SEC[code], acts = dpActs(code), M = (((V().settings.revMap || {})[code] || {}).acts) || {}, lines = sec ? sec.lines.filter(function (l) { return !l.prov; }) : [];
+  var f = S.ui.form, E = dpRevs('E'), F = dpRevs('F'), sec = SEC[code], acts = dpActs(code), M = (((V().settings.revMap || {})[code] || {}).acts) || {}, lines = sec ? sec.lines.filter(function (l) { return !l.prov; }) : [];
   var h = '<main><button type="button" class="cyp-btn btn fin-wauto" id="dp-back" data-a="dpOpen" data-id="">' + di('chevron-left') + 'All the departments</button><h1>' + esc(secName(code)) + '</h1><div class="s m">' + (finEdu(code) ? 'Education' : partText(code)) + ' · ' + code + '</div>';
   if (S.ui.err) h += '<div class="cyp-banner cyp-banner--danger box bad" role="alert" id="dp-err">' + di('triangle-alert') + esc(S.ui.err) + '</div>';
-  var row = function (k, p, n, cls, id) { var act = k ? { k: k, p: p } : null, own = k && (dpOwn(code, k, 'E') || dpOwn(code, k, 'F')); return '<tr id="' + id + '"' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + esc(n) + (/^[A-Z]{3}-/.test(k) ? '<div class="s m">' + esc(k) + '</div>' : '') + '</th>' + dpCells(code, k, p, p && p !== k ? p + ': ' + n : n, E, F) + '<td class="fin-dp__to" data-l="Goes to">' + (k && !own ? '<span class="m">' + esc(dpText(code, act)) + '</span>' : esc(dpText(code, act))) + '</td></tr>'; };
+  var row = function (k, p, n, cls, id) { var act = k ? { k: k, p: p } : null, own = k && (dpOwn(code, k, 'E').length || dpOwn(code, k, 'F').length); return '<tr id="' + id + '"' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + esc(n) + (/^[A-Z]{3}-/.test(k) ? '<div class="s m">' + esc(k) + '</div>' : '') + '</th>' + dpCells(code, k, p, p && p !== k ? p + ': ' + n : n, E, F) + '<td class="fin-dp__to" data-l="Goes to">' + (k && !own ? '<span class="m">' + esc(dpText(code, act)) + '</span>' : esc(dpText(code, act))) + '</td></tr>'; };
   var showL = !!f.dpLines, lr = function (l) { return showL || M[l.id] ? row(l.id, l.act || '', dpLineName(l), '', 'dp-l-' + l.id) : ''; };
-  h += '<h2 class="heading-2">Who reviews</h2><div class="s m">' + (lines.length ? 'One tick for all the department. A tick on a line sends only that line to another reviewer.' : 'One tick for all the department.') + '</div>';
+  h += '<h2 class="heading-2">Who reviews</h2><div class="s m">' + (lines.length ? 'Tick who reviews all the department. The ticks on a line are only for that line.' : 'Tick who reviews all the department.') + '</div>';
   h += '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs fin-stack fin-mb fin-dp" id="dp-one">' + dpHead(sec ? 'Budget line' : 'Department', E, F, '') + '<tbody>' + row('', '', 'All the department', 'fin-mb__tot', 'dp-all');
   acts.forEach(function (a) { h += row(a, a, a, 'fin-dp__part', 'dp-p-' + a.replace(/[^A-Za-z0-9]/g, '_')) + lines.filter(function (l) { return l.act === a; }).map(lr).join(''); });
   h += lines.filter(function (l) { return !l.act; }).map(lr).join('') + '</tbody></table></div>';
@@ -5162,7 +5168,7 @@ function dpCode(name) {
 /* what a request is for, when some lines of its department have another reviewer */
 function factList(code) { var A = ((V().settings.revMap || {})[code] || {}).acts || {}; return Object.keys(A).map(function (k) { return { k: k, p: A[k].p || '', n: A[k].n || k }; }).sort(function (a, b) { return a.n < b.n ? -1 : 1; }); }
 function factOf(f) { return f.emg ? null : factList(f.section).filter(function (x) { return x.k === f.fact; })[0] || null; }
-function tickOf(f) { var w = finRoute(V().users, S.me, f.section); return w ? finTick(V().settings, V().users, S.me.id, f.section, factOf(f), w === 'E' ? 'E' : 'F') : null; }
+function tickOf(f) { var w = finRoute(V().users, S.me, f.section), l = w ? finTickPlan(V().settings, V().users, S.me, f.section, factOf(f), w).who : []; return l.length ? { ids: l.map(function (x) { return x.id; }), name: l.map(function (x) { return x.name; }).join(' or ') } : null; }
 /* Budget: the pages about money, for the Director, the viewer and the reviewers */
 function scrBudHub() {
   var me = S.me, k = kind(), b = function (id, a, data, icon, label) { return '<button type="button" class="cyp-btn btn user" id="' + id + '" data-a="' + a + '"' + (data ? ' data-id="' + data + '"' : '') + '>' + di(icon) + '<span class="fin-grow">' + label + '</span>' + goIcon() + '</button>'; };
@@ -6370,16 +6376,13 @@ var H = {
     if (!x.sec && !m.to) { S.ui.merr = 'Choose the account line.'; return render(); }
     if (!String(m.name || '').trim()) { S.ui.merr = 'Write the name of the account.'; return render(); }
     if (m.amt !== '' && m.amt != null && isNaN(Number(m.amt))) { S.ui.merr = 'Write the money as a number.'; return render(); }
-    var A0 = x.sec ? lineAccts(x.sec) : [], same = canBal() && x.sec && acctLine(x.sec) && !(m.to && m.to !== x.sec) && (x.fill ? !A0.length : A0.length === 1 && A0[0].a.id === x.id && A0[0].a.name === acctName(x.sec));
     var r = act('dept_acct', { section: x.key || x.sec || m.to, to: x.sec && m.to && m.to !== x.sec ? m.to : '', cat: m.cat || '', id: x.id || uid(), name: m.name, no: m.no || '', bank: m.bank || '', amt: m.amt === '' || m.amt == null ? '' : Number(m.amt), day: m.day });
     if (!r.ok) { S.ui.merr = errText(r.error); return render(); }
-    /* a line added in the app with this account only has the name of the account: they change together */
-    if (same && acctLine(x.sec)) act('acct_line', { id: x.sec, name: String(m.name).trim(), no: m.no || '', bank: m.bank || '' });
     S.ui.modal = null; S.thanks = String(m.name).trim() + ': saved.'; S.ui.keepScroll = true; render();
   },
   dacctDel: function () {
     var x = S.ui.modal, ln = acctLine(x.sec), nm = x.fill ? acctName(x.sec) : S.ui.m.name0 || S.ui.m.name, r = x.id ? act('dept_acct', { section: x.key || x.sec, id: x.id, clear: true }) : { ok: true };
-    if (r.ok && ln && canBal() && !lineAccts(x.sec).length) r = act('acct_line', { id: ln.id, clear: true });
+    if (r.ok && ln && canBal() && !lineAccts(x.sec).length && (x.fill || nm === ln.name)) r = act('acct_line', { id: ln.id, clear: true });
     if (!r.ok) { S.ui.merr = errText(r.error); return render(); } S.ui.modal = null; S.thanks = nm + ': deleted.'; S.ui.keepScroll = true; render();
   },
   sigOpen: function () { openModal({ type: 'sig' }, {}); render(); setTimeout(sigPad, 30); },
@@ -6695,7 +6698,7 @@ document.addEventListener('focusout', function (ev) {
 document.addEventListener('change', function (ev) {
   var t0 = ev.target;
   if (t0.dataset && t0.dataset.tick) {
-    var tr0 = act('rev_map', { code: t0.dataset.tick, k: t0.dataset.k, p: t0.dataset.p, n: t0.dataset.n, step: t0.dataset.step, id: t0.checked ? t0.dataset.uid : '' }); S.thanks = ''; S.ui.err = tr0.ok ? '' : errText(tr0.error); S.ui.keepScroll = true; render(); return;
+    var tr0 = act('rev_map', { code: t0.dataset.tick, k: t0.dataset.k, p: t0.dataset.p, n: t0.dataset.n, step: t0.dataset.step, id: t0.dataset.uid, on: t0.checked }); S.thanks = ''; S.ui.err = tr0.ok ? '' : errText(tr0.error); S.ui.keepScroll = true; render(); return;
   }
   if (t0.dataset && t0.dataset.mb) {
     var bv = String(t0.value).trim(), bo = { a: bv === '' ? null : Number(bv), n: mbPlan(t0.dataset.mb, mbYm()).n }, bl = {}; bl[t0.dataset.mb] = bo;
