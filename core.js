@@ -91,15 +91,24 @@ function finCanDecide(u, r) { if (u.role === 'director') return true; return Arr
 /* the share of a request on an account: each item can be taken from its own account (Chiwele, 21/12) */
 function finSetPay(r, p) { if ((p === 'bank' || p === 'cash') && p !== r.pay) { var was = r.pay || 'bank'; r.pay = p; if (p === 'cash') r.friday = false; return 'from ' + was + ' to ' + p; } return ''; }
 /* a budget line added in the review (Chiwele, 21/12): at K 0 in the budget of the year, so the request shows over the line; the amount is written in Budget */
-function finAddLine(s, sec, name, u, r, at) {
+/* beta 1.61 (Mauro, 29/12): why an expense is not in the budget, one tap; it can stay empty */
+var FIN_CAUSES = [['missing', 'No line fits'], ['oneoff', 'One-off'], ['unsure', 'I don\u2019t know which line']];
+function finCause(x) { return FIN_CAUSES.some(function (c) { return c[0] === x; }) ? String(x) : ''; }
+/* the yearly amount written with a new line; 0 when it is not written */
+function finLineAmt(x) { var n = Math.round(Number(x) * 100) / 100; return n > 0 && n <= 1e9 ? n : 0; }
+/* amt: the amount of the year, only from a finance reviewer. A line that is already there keeps its own, unless it was added in this same step without one */
+function finAddLine(s, sec, name, u, r, at, amt) {
+  amt = finLineAdds(u) ? finLineAmt(amt) : 0;
   var y = finYear(s), b = s.budgets && s.budgets[y], adds = (s.lineAdds || []).filter(function (a) { return a.sec === sec && a.year === y; }); if (!name) return '';
-  var was = adds.filter(function (a) { return a.name.toLowerCase() === name.toLowerCase(); })[0]; if (was) return was.code;
+  var was = adds.filter(function (a) { return a.name.toLowerCase() === name.toLowerCase(); })[0];
+  if (was && amt && was.at === at && !was.total) { was.total = amt; if (was.inBudget) (b ? b.sections : []).forEach(function (x) { x.lines.forEach(function (l) { if (l[0] === was.code) l[5] = amt; }); }); }
+  if (was) return was.code;
   var sc = null; if (b) (b.sections || []).forEach(function (x) { if (x.code === sec) sc = x; });
   if (!sc) {
     /* no budget written in the app for this department: the line is kept apart, with a code of its own (the budget of the file is not here) */
     if (adds.length >= 99) return '';
     var c2 = sec + '-N' + (adds.length + 1 < 10 ? '0' : '') + (adds.length + 1);
-    if (!s.lineAdds) s.lineAdds = []; s.lineAdds.push({ code: c2, name: name, sec: sec, year: y, by: u.name, at: at, req: r.no });
+    if (!s.lineAdds) s.lineAdds = []; s.lineAdds.push({ code: c2, name: name, sec: sec, year: y, by: u.name, at: at, req: r.no }); if (amt) s.lineAdds[s.lineAdds.length - 1].total = amt;
     return c2;
   }
   var same = sc.lines.filter(function (l) { return String(l[1]).toLowerCase() === name.toLowerCase(); })[0]; if (same) return same[0];
@@ -107,8 +116,8 @@ function finAddLine(s, sec, name, u, r, at) {
   sc.lines.forEach(function (l) { var m = String(l[0]).split('-'); if (m[0] === pre) n = Math.max(n, Number(m[1]) || 0); });
   if (n >= 999) return '';
   var code = pre + '-' + (n + 1 < 10 ? '0' : '') + (n + 1);
-  sc.lines.push([code, name, 0, 0, 0, 0]);
-  if (!s.lineAdds) s.lineAdds = []; s.lineAdds.push({ code: code, name: name, sec: sec, year: y, by: u.name, at: at, req: r.no, inBudget: true });
+  sc.lines.push([code, name, 0, 0, 0, amt]);
+  if (!s.lineAdds) s.lineAdds = []; s.lineAdds.push({ code: code, name: name, sec: sec, year: y, by: u.name, at: at, req: r.no, inBudget: true }); if (amt) s.lineAdds[s.lineAdds.length - 1].total = amt;
   return code;
 }
 /* beta 1.60 (Mauro, 29/12): a finance reviewer (Mulenga, Chiwele) can always add a budget line, for every department */
@@ -119,9 +128,10 @@ function finNoLine(items) { (items || []).forEach(function (it) { if (!it.line) 
 function finNewLines(s, u, r, at) {
   var out = [], hit = false;
   (r.items || [r]).forEach(function (it) {
+    var amt = it.newTotal; delete it.newTotal;
     if (String(it.line).indexOf('new:') !== 0) return; hit = true;
-    var n = finText(String(it.line).slice(4), 120), k = (s.lineAdds || []).length, c = finLineAdds(u) ? finAddLine(s, r.section, n, u, r, at) : '';
-    if (c) { it.line = c; it.lineName = n; if ((s.lineAdds || []).length > k) out.push(c + ' ' + n); } else { it.line = 'none'; it.lineName = 'Not in the budget'; }
+    var n = finText(String(it.line).slice(4), 120), k = (s.lineAdds || []).length, c = finLineAdds(u) ? finAddLine(s, r.section, n, u, r, at, amt) : '';
+    if (c) { it.line = c; it.lineName = n; if ((s.lineAdds || []).length > k) out.push(c + ' ' + n + (finLineAmt(amt) ? ', K' + finLineAmt(amt) + ' a year' : '')); } else { it.line = 'none'; it.lineName = 'Not in the budget'; }
   });
   if (hit && r.items && r.line) { var o = {}; finItemLine({ items: r.items }, o); r.line = o.line; r.lineName = o.lineName; }
   return out;
@@ -781,6 +791,12 @@ function finRecItems(list, items) {
   }
   return out;
 }
+/* what is written with the line of an expense: why it is not in the budget, or the yearly amount of a new line */
+function finWhyLine(x, it) {
+  delete it.cause; delete it.newTotal;
+  if (it.line === 'none' && finCause(x.cause)) it.cause = finCause(x.cause);
+  if (String(it.line).indexOf('new:') === 0 && finLineAmt(x.newTotal)) it.newTotal = finLineAmt(x.newTotal);
+}
 function finItems(list, rich, open) {
   if (!list || !list.length || list.length > (rich ? 12 : 80)) return null;
   var out = [], sum = 0;
@@ -797,6 +813,7 @@ function finItems(list, rich, open) {
       if (x.stock !== '' && x.stock != null) { var st = Number(x.stock); if (!(st >= 0 && st <= 1000000)) return null; it.stock = Math.round(st * 100) / 100; }
     }
     if (!(a > 0) || a > 100000000) return null;
+    finWhyLine(x, it);
     a = Math.round(a * 100) / 100; sum += a; it.amount = a;
     out.push(it);
   }
@@ -821,7 +838,7 @@ function finDraftItems(list) {
     it = { line: String(x.line || ''), lineName: x.line ? finText(x.lineName, 120) : '', amount: Math.round(q * p * 100) / 100, what: finText(x.what, 120), qty: q, price: p };
     if (finText(x.unit, 12)) it.unit = finText(x.unit, 12);
     if (x.stock !== '' && x.stock != null && Number(x.stock) >= 0) it.stock = Math.round(Number(x.stock) * 100) / 100;
-    sum += it.amount; out.push(it);
+    finWhyLine(x, it); sum += it.amount; out.push(it);
   }
   return { items: out, sum: Math.round(sum * 100) / 100 };
 }
@@ -939,6 +956,7 @@ function finApply(db, u, op, nowIso, store, info) {
     if (now) { r.status = 'Approved'; r.selfRev = false; r.decidedBy = u.name; r.decidedAt = nowIso; r.week = finWeekKey(today); }
     /* a reviewer asks on behalf of a section head (Mulenga, 25/11): the head sees it as his; the review follows who typed it */
     if (d.behalf && u.role !== 'head') { var bh = finFind(db.users, String(d.behalf)); if (bh && bh.role === 'head' && bh.active !== false) { r.behalf = bh.name; r.behalfId = bh.id; } }
+    if (!r.items) finWhyLine(d, r);
     db.requests.push(r); var nl1 = month ? [] : finNewLines(s, u, r, nowIso);
     touched(r, now ? 'Emergency approved by the Director' : toRev ? 'New request, to review' : 'New request', what + ' K' + r.amount + (emergency ? ' EMERGENCY' : ''));
     if (nl1.length) { bump(s); touched(r, 'New budget line', nl1.join(', ') + ', added by ' + u.name + ' in the request'); }
@@ -1274,8 +1292,8 @@ function finApply(db, u, op, nowIso, store, info) {
   if (t === 'line_add') {
     if (!finLineAdds(u)) return fail('role');
     var lc = String(d.section), ln = finText(d.name, 120); if (!/^[A-Z]{3}$/.test(lc)) return fail('section'); if (!ln) return fail('fields');
-    var lk1 = finAddLine(s, lc, ln, u, { no: '' }, nowIso); if (!lk1) return fail('newline');
-    bump(s); audit('New budget line', lk1 + ' ' + ln);
+    var lk1 = finAddLine(s, lc, ln, u, { no: '' }, nowIso, d.total); if (!lk1) return fail('newline');
+    bump(s); audit('New budget line', lk1 + ' ' + ln + (finLineAmt(d.total) ? ', K' + finLineAmt(d.total) + ' a year' : ''));
     return { ok: true };
   }
   if (t === 'dept_save') {
@@ -1683,7 +1701,7 @@ function finApply(db, u, op, nowIso, store, info) {
     var nq = JSON.parse(JSON.stringify(r)), autoWas = !!r.items && r.what === finAutoName(r.items);
     ['stage', 'to', 'tos', 'path', 'rev1', 'rec', 'rvItems', 'rvDraft', 'revRec', 'revJust', 'nature', 'revLater', 'revLaterNote', 'revLaterBy', 'versions', 'undone', 'skipRev', 'asked', 'checkBackBy'].forEach(function (y) { delete nq[y]; });
     if (!r.draft) { if (!r.versions) r.versions = []; r.versions.push({ at: r.revisedAt || r.created, what: r.what, amount: r.amount, items: r.items ? JSON.parse(JSON.stringify(r.items)) : null, purpose: r.purpose || '', needed: r.needed, quoteFile: r.quoteFile || '' }); if (r.versions.length > 10) r.versions.splice(0, r.versions.length - 10); }
-    if (sec3 !== r.section) moveI.forEach(function (y) { y.line = ''; y.lineName = ''; delete y.acct; delete y.act; delete y.actName; });
+    if (sec3 !== r.section) moveI.forEach(function (y) { y.line = ''; y.lineName = ''; delete y.acct; delete y.act; delete y.actName; delete y.cause; delete y.newTotal; delete y.moved; });
     var setI = function (q, l) { q.items = l; q.food = null; q.parts = null; q.amount = sumI(l); var lx = {}; if (finOpenLines(l)) { q.line = ''; q.lineName = ''; } else { finItemLine({ items: l }, lx); q.line = lx.line; q.lineName = lx.lineName; } if (q.cur && q.rate > 0) q.curAmount = Math.round(q.amount / q.rate * 100) / 100; };
     setI(r, keepI); if (autoWas) r.what = finAutoName(keepI) || r.what;
     setI(nq, moveI); nq.what = finAutoName(moveI) || r.what; nq.id = String(d.newId); nq.section = sec3; nq.pay = d.pay === 'cash' || d.pay === 'bank' ? d.pay : r.pay; if (nq.pay === 'cash') nq.friday = false;
@@ -1696,7 +1714,7 @@ function finApply(db, u, op, nowIso, store, info) {
       if (sec3 === r.section) { if (r.stage) nq.stage = r.stage; if (r.to) nq.to = r.to; if (r.tos) nq.tos = r.tos.slice(); }
       else if (st3 === 'E' && !finIsEduRev(u)) nq.stage = 'E';
       else { nq.stage = finRevStage(u, sec3); nq.to = u.id; }
-      var dq = r.rvDraft; if (dq && k3i) ['lines', 'accts', 'newNames', 'items'].forEach(function (y) { if (dq[y]) dq[y] = k3i.map(function (i) { return dq[y][i]; }); });
+      var dq = r.rvDraft; if (dq && k3i) ['lines', 'accts', 'newNames', 'causes', 'newTotals', 'items'].forEach(function (y) { if (dq[y]) dq[y] = k3i.map(function (i) { return dq[y][i]; }); });
       if (dq && dq.items) dq.items = finRecItems(dq.items, r.items);
     }
     db.requests.push(nq);
@@ -1744,6 +1762,8 @@ function finApply(db, u, op, nowIso, store, info) {
       r.rvDraft = { lines: (dr0.lines || []).slice(0, r.items.length).map(function (x) { return finText(x, 20); }), prio: ['P1', 'P2', 'P3'].indexOf(dr0.prio) >= 0 ? dr0.prio : '', nature: FIN_NATURES.indexOf(dr0.nature) >= 0 ? dr0.nature : '', recommend: dr0.recommend === 'no' || dr0.recommend === 'yes' ? dr0.recommend : '', just: finText(dr0.just, 300), note: finText(dr0.note, 200), banana: finText(dr0.banana, 40), items: finRecItems(dr0.items, r.items) || null, by: u.name, at: nowIso };
       r.rvDraft.accts = (dr0.accts || []).slice(0, r.items.length).map(function (x) { return FIN_ACCTS.some(function (a) { return a[0] === String(x); }) ? String(x) : ''; });
       r.rvDraft.newNames = (dr0.newNames || []).slice(0, r.items.length).map(function (x) { return finText(x, 120); });
+      r.rvDraft.causes = (dr0.causes || []).slice(0, r.items.length).map(finCause);
+      r.rvDraft.newTotals = (dr0.newTotals || []).slice(0, r.items.length).map(function (x) { return finLineAmt(x) || ''; });
       if (!d.pass) { touched(r, 'Review draft', '', true); return { ok: true }; }
       var pw = finSetPay(r, d.pay); if (pw) touched(r, 'Pay by changed', pw + ', by ' + u.name);
       r.rvDraft.first = true; r.path = (r.path || []).concat([u.name]); r.to = pu.id; delete r.tos; if (r.stage !== 'E') r.stage = finRevStage(pu, r.section); delete r.revLater;
@@ -1790,12 +1810,13 @@ function finApply(db, u, op, nowIso, store, info) {
     if (!d.noBud) for (li = 0; li < ls.length; li++) if (String(ls[li].line) === 'none' && finPart(r.section) === 'S' && !finText(ls[li].act, 40) && !r.items[li].act) return f2('act');
     for (li = 0; li < ls.length; li++) {
       if (String(ls[li].line).indexOf('new:') === 0) {
-        var nlName = finText(String(ls[li].line).slice(4), 120), nl = finAddLine(s, r.section, nlName, u, r, nowIso);
+        var nlName = finText(String(ls[li].line).slice(4), 120), nl = finAddLine(s, r.section, nlName, u, r, nowIso, ls[li].newTotal), nlAmt = finLineAdds(u) ? finLineAmt(ls[li].newTotal) : 0;
         if (!nl) return f2('newline');
-        bump(s); ls[li] = { line: nl, lineName: nlName, acct: ls[li].acct }; touched(r, 'New budget line', nl + ' ' + nlName + ', added by ' + u.name + ' in the review');
+        bump(s); ls[li] = { line: nl, lineName: nlName, acct: ls[li].acct }; touched(r, 'New budget line', nl + ' ' + nlName + (nlAmt ? ', K' + nlAmt + ' a year' : '') + ', added by ' + u.name + ' in the review');
       }
       var la = String(ls[li].acct || ''); if (la && la !== finReqAcct(r) && FIN_ACCTS.some(function (a) { return a[0] === la; })) r.items[li].acct = la; else delete r.items[li].acct;
       r.items[li].line = String(ls[li].line); r.items[li].lineName = finText(ls[li].lineName, 120);
+      delete r.items[li].moved; if (ls[li].cause !== undefined || r.items[li].line !== 'none') finWhyLine(ls[li], r.items[li]);
       if (r.items[li].line !== 'none') { delete r.items[li].act; delete r.items[li].actName; }
       else if (finText(ls[li].act, 40)) { r.items[li].act = finText(ls[li].act, 40); r.items[li].actName = finText(ls[li].actName, 120); }
     }
@@ -1859,6 +1880,31 @@ function finApply(db, u, op, nowIso, store, info) {
     var xa = finText(d.act, 40);
     if (xa) { xi.act = xa; xi.actName = finText(d.actName, 120); } else { delete xi.act; delete xi.actName; }
     touched(r, xa ? 'Linked to an activity' : 'Activity removed', xa ? (xi.actName || xa) + ': ' + xi.what : xi.what);
+    return { ok: true };
+  }
+  /* beta 1.61 (Mauro, 29/12): after the approval a finance reviewer moves an expense from Not in the budget to a budget line. The amount, the
+     approval and the voucher stay as they are. d.back: a move made by mistake goes back to Not in the budget */
+  if (t === 'extra_line') {
+    if (!finLineAdds(u)) return fail('role');
+    if (r.status !== 'Approved' && r.status !== 'Paid') return fail('status');
+    var ml = Number(d.idx) === -1 && !r.items ? r : r.items && r.items[Number(d.idx)], mw = ml && ml.moved; if (!ml) return fail('line');
+    if (d.back) {
+      if (!mw) return fail('line');
+      var mf = ml.line + ' ' + ml.lineName; ml.line = 'none'; ml.lineName = 'Not in the budget'; ['cause', 'act', 'actName'].forEach(function (y) { if (mw[y]) ml[y] = mw[y]; }); delete ml.moved;
+      if (r.items) finItemLine({ items: r.items }, r);
+      touched(r, 'Put back to Not in the budget', ml.what + ', from ' + mf);
+      return { ok: true };
+    }
+    if (ml.line !== 'none') return fail('line');
+    var mc = String(d.line || ''), mn = finText(d.lineName, 120), ma = 0;
+    if (mc.indexOf('new:') === 0) {
+      mn = finText(mc.slice(4), 120); if (!mn) return fail('fields'); ma = finLineAmt(d.newTotal);
+      mc = finAddLine(s, r.section, mn, u, r, nowIso, ma); if (!mc) return fail('newline'); bump(s);
+      touched(r, 'New budget line', mc + ' ' + mn + (ma ? ', K' + ma + ' a year' : '') + ', added by ' + u.name);
+    } else if (!/^[A-Z]{2,4}-N?\d{2,3}$/.test(mc) || !mn) return fail('line');
+    ml.moved = { by: u.name, at: nowIso }; ['cause', 'act', 'actName'].forEach(function (y) { if (ml[y]) ml.moved[y] = ml[y]; delete ml[y]; });
+    ml.line = mc; ml.lineName = mn; if (r.items) finItemLine({ items: r.items }, r);
+    touched(r, 'Moved to a budget line', ml.what + ', to ' + mc + ' ' + mn);
     return { ok: true };
   }
   if (t === 'undone_seen') {
@@ -1965,6 +2011,7 @@ function finApply(db, u, op, nowIso, store, info) {
       if (d.to) { var toU2 = finFind(db.users, String(d.to)); if (toU2 && finRevChoices(db.users, u, r.section).some(function (x) { return x.id === toU2.id; })) { r.to = toU2.id; r.stage = finRevStage(toU2, r.section); } }
       if (d.forAct !== undefined || sec2) { var fa2 = finForAct(d.forAct); if (fa2) r.forAct = fa2; else delete r.forAct; } finTickTo(s, db.users, r); }
     if (dr2) { r.selfRev = !toRev2 && finReviewOn(s) && finFinal(u, r.section); r.note = ''; r.noteBy = ''; }
+    delete r.moved; if (!r.items) finWhyLine(d, r); else { delete r.cause; delete r.newTotal; }
     var nl2 = r.month ? [] : finNewLines(s, u, r, nowIso);
     touched(r, dr2 ? (toRev2 ? 'New request, to review' : 'New request') : 'Sent again after revision', what2 + ' K' + r.amount);
     if (nl2.length) { bump(s); touched(r, 'New budget line', nl2.join(', ') + ', added by ' + u.name + ' in the request'); }
