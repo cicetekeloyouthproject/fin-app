@@ -238,7 +238,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.58';
+var FIN_VERSION = 'beta 1.59.1';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -485,6 +485,13 @@ function gOn() { return !!(S.cfg && S.gClient && S.cfg.mode !== 'demo'); }
 function sharedPc() { try { return localStorage.getItem('fin-shared-pc') === '1'; } catch (e) { return false; } }
 function sharedBox() { return gOn() && !S.asId && isWide() ? '<div class="cyp-checklist checks"><label><input type="checkbox" id="who-shared" data-a="sharedPc"' + (sharedPc() ? ' checked' : '') + '><span>Computer used by several people<span class="s m" style="display:block">Asks Google every time the app opens. Each person taps Sign out at the end.</span></span></label></div>' : ''; }
 function gSave() { if (!sharedPc() && String(S.cred || '').indexOf('g:') === 0 && S.me && !S.asId) KV.set('gsess', { id: S.me.id, cred: S.cred, until: Number(String(S.cred).split('|')[1]) || 0 }); }
+/* an old browser: Google's button can do nothing there */
+function oldWeb() { try { return !CSS.supports('clip-path', "path('M0 0h1v1z')"); } catch (e) { return true; } }
+function oldNote() {
+  if (!oldWeb()) return ''; var an = /Android/.test(navigator.userAgent);
+  return '<div class="cyp-banner cyp-banner--warn box warn" id="g-old" role="status">' + di('triangle-alert') + '<div><div>' + (an ? 'Chrome on this phone is old. The Google button may not work.' : 'This browser is old. The Google button may not work.') + '</div><div>' + (an ? 'Update Chrome. Then close CYP FIN and open it again.' : 'Update the browser. Then open CYP FIN again.') + '</div></div></div>' +
+    (an ? '<a class="cyp-btn btn pri cyp-btn--primary" id="g-upd" href="https://play.google.com/store/apps/details?id=com.android.chrome" target="_blank" rel="noopener">Update Chrome</a>' : '');
+}
 function gsiLoad() {
   if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
   if (!gsiLoad.p) gsiLoad.p = new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = res; sc.onerror = function () { gsiLoad.p = null; rej(new Error('gsi')); }; document.head.appendChild(sc); });
@@ -1445,7 +1452,7 @@ function lineOptions(code, val) {
 function scrStart() {
   var canPaste = !!(navigator.clipboard && navigator.clipboard.readText);
   return '<main><h1>Open CYP FIN</h1>' +
-    '<div class="cyp-card card" id="g-card"><div class="b">Cicetekelo account</div><div class="s">Sign in with your address @cicetekelo.org.</div><div id="g-btn" class="fin-gbtn"></div>' +
+    '<div class="cyp-card card" id="g-card"><div class="b">Cicetekelo account</div><div class="s">Sign in with your address @cicetekelo.org.</div>' + oldNote() + '<div id="g-btn" class="fin-gbtn"></div>' +
     (S.ui.gwait ? '<div class="s m" id="g-wait" role="status">Checking...</div>' : '') + (S.ui.gErr ? '<div class="cyp-banner cyp-banner--danger box err" role="alert" id="g-err">' + di('circle-x') + esc(S.ui.gErr) + '</div>' : '') + '</div>' +
     '<div class="cyp-card card"><div class="b">Another account (Gmail)</div><div>Copy the CYP FIN link from the message you received.</div>' +
     (canPaste ? '<button type="button" class="cyp-btn btn" data-a="pasteLink">Paste the link</button>' : '') +
@@ -1500,7 +1507,7 @@ function scrNames() {
 /* the name chosen: Google, or the PIN of that name */
 function scrWho(w) {
   var h = '<main class="fin-home">' + loginMsg() + '<h1>' + esc(w.name) + '</h1><div class="s m" id="lg-title">' + esc(titleOf(w)) + '</div>';
-  if (gOn() && !S.ui.glink) h += '<div class="cyp-card card" id="g-card"><div class="s">Sign in with your Google account (Gmail).</div><div id="g-btn" class="fin-gbtn"></div>' +
+  if (gOn() && !S.ui.glink) h += '<div class="cyp-card card" id="g-card"><div class="s">Sign in with your Google account (Gmail).</div>' + oldNote() + '<div id="g-btn" class="fin-gbtn"></div>' +
     (S.ui.gwait ? '<div class="s m" id="g-wait">Checking...</div>' : '') + (S.ui.err ? '<div class="cyp-banner cyp-banner--danger box err" role="alert" id="g-err">' + di('circle-x') + esc(S.ui.err) + '</div>' : '') +
     '<button type="button" class="cyp-btn btn" data-a="whoBack">Not me</button></div>';
   else h += (S.ui.glink ? '<div class="cyp-banner cyp-banner--warn box" id="g-link">' + di('info') + esc(S.ui.glink) + ' is not linked to your name yet. Write your PIN once and the app links this Gmail to your name.</div>' : '') + '<div class="cyp-card card">' + field('Your PIN', 'lg-pin', input('lg-pin', 'pin', S.ui.form.pin, 'password', 'inputmode="numeric" autocomplete="off"'), S.cfg.mode === 'demo' ? 'Demo PIN: 1111' : '') +
@@ -1527,7 +1534,7 @@ function scrLogin() {
     h += '<h1>' + streamName(k) + '</h1>';
     if (!S.users.length) h += noList + '<button type="button" class="cyp-btn btn" data-a="streamBack">Back</button>';
     else if (!ppl.length) h += '<div class="cyp-banner cyp-banner--warn box warn" id="st-none">' + di('triangle-alert') + 'No person does this yet. The administrator sets it in People and PINs.</div><button type="button" class="cyp-btn btn" data-a="streamBack">Back</button>';
-    else if (gOn() && !S.ui.glink) h += '<div class="cyp-card card" id="g-card"><div class="s">Sign in with your Google account (Gmail).</div><div id="g-btn" class="fin-gbtn"></div>' +
+    else if (gOn() && !S.ui.glink) h += '<div class="cyp-card card" id="g-card"><div class="s">Sign in with your Google account (Gmail).</div>' + oldNote() + '<div id="g-btn" class="fin-gbtn"></div>' +
       (S.ui.gwait ? '<div class="s m" id="g-wait">Checking...</div>' : '') + (S.ui.err ? '<div class="cyp-banner cyp-banner--danger box err" role="alert" id="g-err">' + di('circle-x') + esc(S.ui.err) + '</div>' : '') +
       '<button type="button" class="cyp-btn btn" data-a="streamBack">Back</button></div>';
     else h += (S.ui.glink ? '<div class="cyp-banner cyp-banner--warn box" id="g-link">' + di('info') + esc(S.ui.glink) + ' is not linked to a name yet. Write your PIN once and the app links this Gmail to your name.</div>' : '') + '<div class="cyp-card card">' + field('Your PIN', 'lg-pin', input('lg-pin', 'pin', S.ui.form.pin, 'password', 'inputmode="numeric" autocomplete="off"'), S.cfg.mode === 'demo' ? 'Demo PIN: 1111' : '') +
@@ -1589,7 +1596,7 @@ function reqDoc(r) {
   var kv = function (l, val, wide) { return '<div' + (wide ? ' class="wide"' : '') + '><dt class="label-caps">' + l + '</dt><dd>' + (val || '') + '</dd></div>'; };
   var com = finPart(r.section) === 'C';
   var h = '<div class="cyp-doc"><header class="cyp-dochead"><img src="ds/cyp-seal.png" alt="Cicetekelo Youth Project"><div><div class="cyp-dochead__org label-caps">' + (com ? 'Cicetekelo Youth Project Limited' : 'Association Pope John XXIII') + '</div><h1 class="heading-2">Standard requisition form</h1><div class="s">To: the ' + (com ? 'Country Representative' : 'Administrator') + '</div></div><dl><dt>Number</dt><dd>' + reqNo(r) + '</dd><dt>Department</dt><dd>' + esc(secName(r.section)) + '</dd><dt>Date</dt><dd>' + d3(r.created) + '</dd></dl></header>';
-  h += '<dl class="cyp-kv">' + kv('From', esc(byOf(r))) + kv('Department', esc(secName(r.section))) + kv('Banana code', r.banana ? esc(r.banana) : '–') + kv('Ending date', r.ends ? d3(r.ends) : '–') +
+  h += '<dl class="cyp-kv">' + kv('From', esc(byOf(r))) + kv('Department', esc(secName(r.section))) + kv('Ending date', r.ends ? d3(r.ends) : '–') +
     kv('Needed on', d3(r.needed)) + kv('Priority', prioText(r) + (r.emergency ? ', Emergency' : '')) + kv('Nature', natureOf(r)) + kv('Pay by', payText(r)) +
     kv('What', esc(r.what), true) + (r.forAct ? kv('Budget line', esc(r.forAct.n)) : '') + (r.purpose ? kv('Why it is needed', esc(r.purpose), true) : '') + (r.planned ? kv('Planned', plannedText(r.planned)) : '') + (r.emergency ? kv('Reason of the Emergency', esc(r.reason) + (r.why ? ': ' + esc(r.why) : ''), true) : '') + '</dl>';
   var rows;
@@ -2130,6 +2137,7 @@ function rateField(r, f) {
   return field('How many Kwacha is 1 ' + esc(finCur(r.cur)[1]) + '?', 'rv-rate', input('rv-rate', 'rrate', f.rrate, 'number', 'min="0" step="any" inputmode="decimal" data-r="1" data-ks="1"'), d ? 'Already written: the rate of ' + day(d.on) + '. Change it only if the bank gives another rate.' : 'Write the rate of today.') +
     '<div class="s b num" id="rv-kw">' + esc(r.cur) + ' ' + kw(r.curAmount) + (Number(f.rrate) > 0 ? ' = ' + money(r2(r.curAmount * Number(f.rrate))) : '') + '</div>';
 }
+/* ban: the Banana code is no longer asked (beta 1.59); a code written before goes back as it was, so it is not lost */
 function revDraftOf(r, f, rec) { return { lines: r.items.map(function (it, i) { return f['rl' + i] || ''; }), accts: r.items.map(function (it, i) { return f['rk' + i] || ''; }), newNames: r.items.map(function (it, i) { return f['rl' + i] === '__new' ? String(f['rn' + i] || '').trim() : ''; }), prio: f.prio || '', nature: f.nat || '', banana: f.ban || '', recommend: f.recm || '', just: f.just || '', note: f.rnote || '', items: rec ? rec.map(function (x) { return { qty: x.qty, price: x.price }; }) : null }; }
 function revForm(r) {
   var dr = r.rvDraft || {}, nf = { rid: r.id, prio: dr.prio || r.prio || '', nat: dr.nature || r.nature || (r.emergency ? 'Exceptional' : 'Normal'), ban: dr.banana != null ? dr.banana : (r.banana || ''), recm: dr.recommend || r.revRec || 'yes', just: [dr.just || r.revJust || '', dr.note || r.revNote || ''].filter(function (x) { return !!x; }).join('. '), rnote: '' }, ri = dr.items || r.rvItems;
@@ -2292,7 +2300,6 @@ function scrReview() {
   if (tot != null) h += '<div class="b num" id="rv-total">Recommended total: ' + money(tot) + (tot < r.amount - 0.004 ? ' · ' + money(r2(r.amount - tot)) + ' less than asked' : '') + '</div>';
   h += rateField(r, f);
   h += chooser('rv-pay', 'Pay by', 'rv-pay-r', 'setRvPay', [['bank', 'Bank or mobile money'], ['cash', 'Cash']], f.rpay || r.pay || 'bank') + (f.rpay && f.rpay !== (r.pay || 'bank') ? '<div class="s m" id="rv-paych">Asked as ' + (r.pay === 'cash' ? 'cash' : 'bank') + '. The change goes in the history.</div>' : '');
-  h += '<div class="cyp-field field" id="rv-banana"><label class="lab" for="rv-ban">Banana code</label><input class="cyp-input in" id="rv-ban" type="text" data-f="ban" maxlength="40" value="' + esc(f.ban || '') + '"><span class="cyp-field__help">The code of the accounts, as on the paper form. Leave it empty if you do not use it.</span></div>';
   h += chooser('rv-nat', 'Nature', 'rv-nat-r', 'setNat', [['Normal', 'Routine'], ['Exceptional', 'Exceptional'], ['Emergency', 'Emergency']], f.nat) + '<div class="s m" id="rv-nat-h">Emergency: the Director sees it first, with a mark.</div>';
   h += chooser('rv-prio', 'Priority', 'rv-prio-r', 'setPrio', [['P1', 'P1'], ['P2', 'P2'], ['P3', 'P3']], f.prio) + '<div class="s m">P1 essential this week · P2 necessary but flexible · P3 not urgent</div>';
   h += chooser('rv-recm', 'Recommendation', 'rv-recm-r', 'setRecm', [['yes', 'Recommend'], ['no', 'Do not recommend']], f.recm);
@@ -6977,7 +6984,7 @@ setInterval(workSave, 3000);
 window.addEventListener('pagehide', workSave);
 document.addEventListener('visibilitychange', function () { if (document.hidden) workSave(); });
 
-/* beta 1.58: the copy opens at once, a new version comes in the background. It is used now if the app has just opened and nobody touched it, or else at the next opening */
+/* beta 1.59: the copy opens at once, a new version comes in the background. It is used now if the app has just opened and nobody touched it, or else at the next opening */
 function swStart() {
   var had = !!navigator.serviceWorker.controller, t0 = Date.now(), used = false;
   ['pointerdown', 'keydown'].forEach(function (k) { document.addEventListener(k, function () { used = true; }, { capture: true, once: true }); });
