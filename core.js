@@ -99,6 +99,16 @@ function finLineAmt(x) { var n = Math.round(Number(x) * 100) / 100; return n > 0
 /* amt: the amount of the year, only from a finance reviewer. A line that is already there keeps its own, unless it was added in this same step without one */
 function finAddLine(s, sec, name, u, r, at, amt) {
   amt = finLineAdds(u) ? finLineAmt(amt) : 0;
+  var ask = amt && finBudAsks(s, at) ? amt : 0; if (ask) amt = 0;
+  var c0 = finAddLine0(s, sec, name, u, r, at, amt);
+  if (c0 && ask) {
+    /* an amount of zero asked again for a line that is already there changes nothing; only the first time, on a line added in this same step */
+    var a0 = (s.lineAdds || []).filter(function (a) { return a.code === c0 && a.year === finYear(s); })[0], mid = 'nl-' + finYear(s) + '-' + c0;
+    if (a0 && a0.at === at && !finFind(s.budMoves || [], mid)) finBudPush(s, { id: mid, from: '', fromName: '', fromSec: '', to: c0, toName: a0.name, toSec: sec, amount: ask, why: 'New budget line' + (r && r.no ? ', from request ' + r.no : ''), isNew: true }, u, at);
+  }
+  return c0;
+}
+function finAddLine0(s, sec, name, u, r, at, amt) {
   var y = finYear(s), b = s.budgets && s.budgets[y], adds = (s.lineAdds || []).filter(function (a) { return a.sec === sec && a.year === y; }); if (!name) return '';
   var was = adds.filter(function (a) { return a.name.toLowerCase() === name.toLowerCase(); })[0];
   if (was && amt && was.at === at && !was.total) { was.total = amt; if (was.inBudget) (b ? b.sections : []).forEach(function (x) { x.lines.forEach(function (l) { if (l[0] === was.code) l[5] = amt; }); }); }
@@ -122,6 +132,16 @@ function finAddLine(s, sec, name, u, r, at, amt) {
 }
 /* beta 1.60 (Mauro, 29/12): a finance reviewer (Mulenga, Chiwele) can always add a budget line, for every department */
 function finLineAdds(u) { return !!u && u.role === 'accountant' && finIsFin(u); }
+/* beta 1.62 (Mauro, 29/12): changes of the budget during the year. A finance reviewer asks, the Director decides, and the budget changes only then.
+   s.budStart[year] = the budget at the start of the year, kept as it was: { at, by, lines: [[line, name, amount, department]] }
+   s.budMoves = [{ id, year, from, to, amount, why ... , status: Waiting, Approved, Not approved or Cancelled }]; from '' = extra money.
+   fromIn, toIn: the amount is already in the budget written after the approval */
+function finBudAsks(s, at) { var y = finYear(s); return !!(s.budStart && s.budStart[y]) || finToday(at) >= y + '-01-01'; }
+function finBudPush(s, m, u, at) { m.year = finYear(s); m.by = u.id; m.byName = u.name; m.at = at; m.status = 'Waiting'; if (!s.budMoves) s.budMoves = []; s.budMoves.push(m); return m; }
+/* a budget written again has the approved changes in its figures already. has(line, department): what was written */
+function finBudIn(s, y, has) {
+  (s.budMoves || []).forEach(function (m) { if (m.year !== y || m.status !== 'Approved') return; if (m.from && has(m.from, m.fromSec)) m.fromIn = true; if (has(m.to, m.toSec)) m.toIn = true; });
+}
 /* a request never stops because a budget line is missing: what has no line is Not in the budget */
 function finNoLine(items) { (items || []).forEach(function (it) { if (!it.line) { it.line = 'none'; it.lineName = 'Not in the budget'; } }); }
 /* the budget lines written as "new:" and a name in a request are added now, and the request takes their codes. It gives what was added */
@@ -303,6 +323,11 @@ function finPubSettings(s, all, u) {
   /* the plan of the month is for who decides and who reviews */
   if (s && s.monthPlan && !u.admin && ['director', 'viewer', 'accountant'].indexOf(u.role) < 0) { var cm = {}; for (var km in s) if (s.hasOwnProperty(km) && km !== 'monthPlan') cm[km] = s[km]; s = cm; }
   if (s && s.deptAccts && !finAcctSee(u)) { var c = {}; for (var k0 in s) if (s.hasOwnProperty(k0)) c[k0] = s[k0]; var tt = {}; for (var k1 in s.deptAccts) if (s.deptAccts.hasOwnProperty(k1)) tt[k1] = finDeptTotal(s.deptAccts[k1]); c.deptAccts = null; c.deptTotals = tt; s = c; }
+  /* who asks for a department sees its budget as it is now, without who asked for a change and why */
+  if (s && (s.budMoves || s.budStart) && !u.admin && u.role !== 'director' && u.role !== 'viewer' && !finLineAdds(u)) {
+    var cb = {}; for (var kb in s) if (s.hasOwnProperty(kb) && kb !== 'budStart') cb[kb] = s[kb];
+    cb.budMoves = (s.budMoves || []).filter(function (m) { return m.status === 'Approved'; }).map(function (m) { return { id: m.id, year: m.year, from: m.from, fromSec: m.fromSec, to: m.to, toSec: m.toSec, amount: m.amount, status: m.status, fromIn: m.fromIn, toIn: m.toIn }; }); s = cb;
+  }
   if (all) return s;
   var o = {}; for (var k in s) if (s.hasOwnProperty(k)) o[k] = s[k];
   for (var i = 0; i < FIN_MONEY_KEYS.length; i++) o[FIN_MONEY_KEYS[i]] = FIN_MONEY_KEYS[i] === 'cash' || FIN_MONEY_KEYS[i] === 'deposits' || FIN_MONEY_KEYS[i] === 'fixed' || FIN_MONEY_KEYS[i] === 'fixedPaid' ? [] : {};
@@ -1270,6 +1295,7 @@ function finApply(db, u, op, nowIso, store, info) {
     /* the provision written in the file is newer than the one written in the app */
     if (s.provs && s.provs[by]) d.sections.forEach(function (x) { if (x.lines.some(function (l) { return /-00$/.test(String(l[0])); })) delete s.provs[by][x.code]; });
     for (var bk in s.budgets) if (s.budgets.hasOwnProperty(bk) && Number(bk) < finYear(s)) delete s.budgets[bk];
+    finBudIn(s, by, function (l) { return d.sections.some(function (x) { return x.lines.some(function (z) { return z[0] === l; }); }); });
     bump(s); audit('Budget written', by + ': ' + d.sections.length + ' sections');
     return { ok: true };
   }
@@ -1285,6 +1311,7 @@ function finApply(db, u, op, nowIso, store, info) {
     if (!s.budgets) s.budgets = {}; var ew = s.budgets[ey];
     s.budgets[ey] = { year: ey, sections: eb, by: u.name, at: nowIso, file: ew && ew.file || '' };
     if (s.provs && s.provs[ey] && d.lines.some(function (l) { return /-00$/.test(String(l[0])); })) delete s.provs[ey][ec];
+    finBudIn(s, ey, function (l) { return d.lines.some(function (z) { return z[0] === l; }); });
     bump(s); audit('Budget of a department', ey + ' ' + es.name + ': K' + Math.round(d.lines.reduce(function (n, l) { return n + l[5]; }, 0)));
     return { ok: true };
   }
@@ -1294,6 +1321,40 @@ function finApply(db, u, op, nowIso, store, info) {
     var lc = String(d.section), ln = finText(d.name, 120); if (!/^[A-Z]{3}$/.test(lc)) return fail('section'); if (!ln) return fail('fields');
     var lk1 = finAddLine(s, lc, ln, u, { no: '' }, nowIso, d.total); if (!lk1) return fail('newline');
     bump(s); audit('New budget line', lk1 + ' ' + ln + (finLineAmt(d.total) ? ', K' + finLineAmt(d.total) + ' a year' : ''));
+    return { ok: true };
+  }
+  /* beta 1.62: money moved from a budget line to another, or extra money for a line. Nothing changes until the Director approves */
+  if (t === 'bud_ask') {
+    if (!finLineAdds(u)) return fail('role');
+    var mre = /^[A-Z]{2,4}-N?\d{2,3}$/, mf0 = String(d.from || ''), mt0 = String(d.to || ''), ma0 = finLineAmt(d.amount);
+    if (!d.id || !ma0 || !finText(d.why, 200) || !mre.test(mt0) || !/^[A-Z]{2,4}$/.test(String(d.toSec)) || !finText(d.toName, 120)) return fail('fields');
+    if (finFind(s.budMoves || [], String(d.id))) return fail('fields');
+    if (mf0) {
+      if (!mre.test(mf0) || !/^[A-Z]{2,4}$/.test(String(d.fromSec)) || !finText(d.fromName, 120)) return fail('fields');
+      if (mf0 === mt0) return fail('bud_same'); if (finPart(d.fromSec) !== finPart(d.toSec)) return fail('bud_part');
+    }
+    finBudPush(s, { id: String(d.id), from: mf0, fromName: mf0 ? finText(d.fromName, 120) : '', fromSec: mf0 ? String(d.fromSec) : '', to: mt0, toName: finText(d.toName, 120), toSec: String(d.toSec), amount: ma0, why: finText(d.why, 200) }, u, nowIso);
+    bump(s); audit('Budget change asked', (mf0 || 'extra money') + ' to ' + mt0 + ', K' + ma0);
+    return { ok: true };
+  }
+  if (t === 'bud_decide' || t === 'bud_cancel') {
+    var mo = finFind(s.budMoves || [], String(d.id)); if (!mo) return fail('id');
+    if (t === 'bud_decide' ? u.role !== 'director' : !(mo.by === u.id || u.admin)) return fail('role');
+    if (mo.status !== 'Waiting' || mo.year !== finYear(s)) return fail('bud_done');
+    mo.status = t === 'bud_cancel' ? 'Cancelled' : d.ok ? 'Approved' : 'Not approved'; mo.decidedBy = u.name; mo.decidedAt = nowIso; if (finText(d.note, 200)) mo.note = finText(d.note, 200);
+    bump(s); audit('Budget change: ' + mo.status, (mo.from || 'extra money') + ' to ' + mo.to + ', K' + mo.amount);
+    return { ok: true };
+  }
+  /* the budget at the start of the year, saved once its amounts are complete. It can be saved again until a change is approved */
+  if (t === 'bud_start') {
+    if (u.role !== 'director' && !u.admin) return fail('role');
+    var sy0 = finYear(s), sl = d.lines, sx = {}; if (Number(d.year) !== sy0) return fail('year');
+    if (!Array.isArray(sl) || !sl.length || sl.length > 3000) return fail('fields');
+    for (var si = 0; si < sl.length; si++) { var sr = sl[si]; if (!Array.isArray(sr) || !/^[A-Z]{2,4}-N?\d{2,3}$/.test(String(sr[0])) || sx[sr[0]] || typeof sr[2] !== 'number' || !(sr[2] >= 0) || sr[2] > 1e9 || !/^[A-Z]{2,4}$/.test(String(sr[3]))) return fail('fields'); sx[sr[0]] = 1; }
+    var s00 = s.budStart && s.budStart[sy0]; if (s00 && (s.budMoves || []).some(function (m) { return m.year === sy0 && m.status === 'Approved' && m.decidedAt > s00.at; })) return fail('bud_moved');
+    if (!s.budStart) s.budStart = {};
+    s.budStart[sy0] = { at: nowIso, by: u.name, lines: sl.map(function (x) { return [String(x[0]), finText(x[1], 120), Math.round(x[2] * 100) / 100, String(x[3])]; }) };
+    bump(s); audit('Starting budget saved', sy0 + ': K' + Math.round(sl.reduce(function (n, x) { return n + x[2]; }, 0)));
     return { ok: true };
   }
   if (t === 'dept_save') {
@@ -1362,6 +1423,7 @@ function finApply(db, u, op, nowIso, store, info) {
     if (!pn || pn > 80) return fail('fields');
     if (!s.provs) s.provs = {}; if (!s.provs[py]) s.provs[py] = {};
     for (pk in d.amounts) if (d.amounts.hasOwnProperty(pk)) s.provs[py][pk] = Math.round(d.amounts[pk] * 100) / 100;
+    finBudIn(s, py, function (l, c) { return /-00$/.test(l) && d.amounts.hasOwnProperty(c); });
     bump(s); audit('Provision written', py + ': ' + Object.keys(d.amounts).map(function (k) { return k + ' K' + d.amounts[k]; }).join(', '));
     return { ok: true };
   }
@@ -1377,6 +1439,8 @@ function finApply(db, u, op, nowIso, store, info) {
     s.closed[cy] = { year: cy, by: u.name, at: nowIso, report: d.report, carried: car.length };
     s.carried = car; s.year = cy + 1; s.countFrom = (cy + 1) + '-01-01';
     delete s.budgets[cy]; if (s.provs) delete s.provs[cy];
+    /* the start and the changes of the year are in the report just kept */
+    if (s.budStart) delete s.budStart[cy]; if (s.budMoves) s.budMoves = s.budMoves.filter(function (m) { return m.year !== cy; });
     bump(s); audit('Year closed', cy + ': ' + car.length + ' approved requests not paid go to ' + (cy + 1));
     return { ok: true };
   }
@@ -2382,4 +2446,4 @@ function finHandle(req, store) {
   return out;
 }
 
-if (typeof module !== 'undefined') module.exports = { finQuotes: finQuotes, finDayRate: finDayRate, finSalAcct: finSalAcct, finReqAcct: finReqAcct, finTicks: finTicks, finTickPlan: finTickPlan, finTickSeed: finTickSeed, finNamed: finNamed, finTickOk: finTickOk, finMonthWrites: finMonthWrites, finAsks: finAsks, finProofIn: finProofIn, finCodeMove: finCodeMove, finCodeStr: finCodeStr, finSetPay: finSetPay, finIsRev: finIsRev, finIsFin: finIsFin, finIsEduRev: finIsEduRev, finRevChoices: finRevChoices, finTakes: finTakes, finRevStage: finRevStage, finCanDecide: finCanDecide, finReqShare: finReqShare, finPayShare: finPayShare, finOwedOn: finOwedOn, finAcctSee: finAcctSee, finAddLine: finAddLine, finAcctsLoad: finAcctsLoad, FIN_ACCTS: FIN_ACCTS, finStmt: finStmt, finYear: finYear, finBudgetOk: finBudgetOk, FIN_COM_CODES: FIN_COM_CODES, FIN_FIX_DAY: FIN_FIX_DAY, finFixDay: finFixDay, FIN_FIXED: FIN_FIXED, finFixDue: finFixDue, finFixPaid: finFixPaid, finFixLeft: finFixLeft, finAside: finAside, finSalReqs: finSalReqs, finAnyTick: finAnyTick, finBankGo: finBankGo, finTransfers: finTransfers, finByTransfer: finByTransfer, finPlainName: finPlainName, finMails: finMails, finIsKeeper: finIsKeeper, finKeeper: finKeeper, finSameName: finSameName, finVKeeper: finVKeeper, finRcptOf: finRcptOf, finCloses: finCloses, finNeedsRcpt: finNeedsRcpt, finLineLack: finLineLack, finVCash: finVCash, FIN_ANSWERED: FIN_ANSWERED, finVParts: finVParts, finVItems: finVItems, finAcctKey: finAcctKey, FIN_ACCT_CATS: FIN_ACCT_CATS, finFull: finFull, finVRest: finVRest, finVLast: finVLast, finGivenOn: finGivenOn, finPays: finPays, finAvail: finAvail, finMissing: finMissing, finRcpt: finRcpt, FIN_ACCTS: FIN_ACCTS, finAcct: finAcct, finIsAcct: finIsAcct, finOldDept: finOldDept, finAssigned: finAssigned, FIN_NATURES: FIN_NATURES, finWhere: finWhere, finForUser: finForUser, finPrivate: finPrivate, FIN_PRIVATE_STEPS: FIN_PRIVATE_STEPS, FIN_LATE_DAYS: FIN_LATE_DAYS, finRoute: finRoute, FIN_EDU: FIN_EDU, finEdu: finEdu, finFinal: finFinal, finCanRev: finCanRev, finRecItems: finRecItems, finPubSettings: finPubSettings, finPlanned: finPlanned, finPart: finPart, finRevParts: finRevParts, finReviews: finReviews, finPaid: finPaid, finHandle: finHandle, finApply: finApply, finNewDb: finNewDb, finWorkDays: finWorkDays, finAskBy: finAskBy, finWeekKey: finWeekKey, finToday: finToday, finAddDays: finAddDays, finAddMonth: finAddMonth };
+if (typeof module !== 'undefined') module.exports = { finBudAsks: finBudAsks, finQuotes: finQuotes, finDayRate: finDayRate, finSalAcct: finSalAcct, finReqAcct: finReqAcct, finTicks: finTicks, finTickPlan: finTickPlan, finTickSeed: finTickSeed, finNamed: finNamed, finTickOk: finTickOk, finMonthWrites: finMonthWrites, finAsks: finAsks, finProofIn: finProofIn, finCodeMove: finCodeMove, finCodeStr: finCodeStr, finSetPay: finSetPay, finIsRev: finIsRev, finIsFin: finIsFin, finIsEduRev: finIsEduRev, finRevChoices: finRevChoices, finTakes: finTakes, finRevStage: finRevStage, finCanDecide: finCanDecide, finReqShare: finReqShare, finPayShare: finPayShare, finOwedOn: finOwedOn, finAcctSee: finAcctSee, finAddLine: finAddLine, finAcctsLoad: finAcctsLoad, FIN_ACCTS: FIN_ACCTS, finStmt: finStmt, finYear: finYear, finBudgetOk: finBudgetOk, FIN_COM_CODES: FIN_COM_CODES, FIN_FIX_DAY: FIN_FIX_DAY, finFixDay: finFixDay, FIN_FIXED: FIN_FIXED, finFixDue: finFixDue, finFixPaid: finFixPaid, finFixLeft: finFixLeft, finAside: finAside, finSalReqs: finSalReqs, finAnyTick: finAnyTick, finBankGo: finBankGo, finTransfers: finTransfers, finByTransfer: finByTransfer, finPlainName: finPlainName, finMails: finMails, finIsKeeper: finIsKeeper, finKeeper: finKeeper, finSameName: finSameName, finVKeeper: finVKeeper, finRcptOf: finRcptOf, finCloses: finCloses, finNeedsRcpt: finNeedsRcpt, finLineLack: finLineLack, finVCash: finVCash, FIN_ANSWERED: FIN_ANSWERED, finVParts: finVParts, finVItems: finVItems, finAcctKey: finAcctKey, FIN_ACCT_CATS: FIN_ACCT_CATS, finFull: finFull, finVRest: finVRest, finVLast: finVLast, finGivenOn: finGivenOn, finPays: finPays, finAvail: finAvail, finMissing: finMissing, finRcpt: finRcpt, FIN_ACCTS: FIN_ACCTS, finAcct: finAcct, finIsAcct: finIsAcct, finOldDept: finOldDept, finAssigned: finAssigned, FIN_NATURES: FIN_NATURES, finWhere: finWhere, finForUser: finForUser, finPrivate: finPrivate, FIN_PRIVATE_STEPS: FIN_PRIVATE_STEPS, FIN_LATE_DAYS: FIN_LATE_DAYS, finRoute: finRoute, FIN_EDU: FIN_EDU, finEdu: finEdu, finFinal: finFinal, finCanRev: finCanRev, finRecItems: finRecItems, finPubSettings: finPubSettings, finPlanned: finPlanned, finPart: finPart, finRevParts: finRevParts, finReviews: finReviews, finPaid: finPaid, finHandle: finHandle, finApply: finApply, finNewDb: finNewDb, finWorkDays: finWorkDays, finAskBy: finAskBy, finWeekKey: finWeekKey, finToday: finToday, finAddDays: finAddDays, finAddMonth: finAddMonth };
