@@ -238,7 +238,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.59.1';
+var FIN_VERSION = 'beta 1.60';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -580,7 +580,7 @@ function V() {
   db.me = me; S._v = db; return db;
 }
 function fresh() { S._v = null; }
-var ERR = { dept_used: 'This department has a request, a bank balance or a budget, so it stays.', dept_name: 'There is already a department with this name.', dept_code: 'This department cannot be added with this name. Change the name a little.', item: 'One of the items is already on another voucher.', given: 'Money is already written on this voucher. Take that payment back first.', many: 'A voucher takes 30 requests at most.', proof: 'The proof of a transfer is missing.', stored: 'This voucher is already stored.', receipt_in: 'The receipt is already in, so it cannot change.', proof_in: 'The proof of the transfer is already in, so it cannot change.', rate: 'Write the exchange rate: Kwacha for 1 unit of the currency.', busy: 'The database is moving to its new place, so what you wrote stays on this phone and is sent in a few minutes.', budget: 'The budget is not complete, because a section or a line is missing something.', year: 'This is not the open year.', nobudget: 'Upload the budget of next year first.', money: 'There is not enough money in the account for this request. Take back an approved request that is not paid yet, or write the new balance in From the bank.', act: 'Choose the activity of each expense not in the budget.', receipts: 'Receipts of earlier months are missing for this section, so bring them first.', withdrawn: 'The money of this voucher is already out of the bank.', bank: 'Choose the bank account of the voucher.', just: 'Write the justification.', rec: 'The recommended amount is more than the amount asked.', section: 'You cannot do this for that section.', what: 'Write what you need.', amount: 'Write the amount.', line: 'Choose the budget line.', prio: 'Choose the priority.', date: 'Choose the date.',
+var ERR = { newline: 'This department has too many added lines. Choose one of them.', dept_used: 'This department has a request, a bank balance or a budget, so it stays.', dept_name: 'There is already a department with this name.', dept_code: 'This department cannot be added with this name. Change the name a little.', item: 'One of the items is already on another voucher.', given: 'Money is already written on this voucher. Take that payment back first.', many: 'A voucher takes 30 requests at most.', proof: 'The proof of a transfer is missing.', stored: 'This voucher is already stored.', receipt_in: 'The receipt is already in, so it cannot change.', proof_in: 'The proof of the transfer is already in, so it cannot change.', rate: 'Write the exchange rate: Kwacha for 1 unit of the currency.', busy: 'The database is moving to its new place, so what you wrote stays on this phone and is sent in a few minutes.', budget: 'The budget is not complete, because a section or a line is missing something.', year: 'This is not the open year.', nobudget: 'Upload the budget of next year first.', money: 'There is not enough money in the account for this request. Take back an approved request that is not paid yet, or write the new balance in From the bank.', act: 'Choose the activity of each expense not in the budget.', receipts: 'Receipts of earlier months are missing for this section, so bring them first.', withdrawn: 'The money of this voucher is already out of the bank.', bank: 'Choose the bank account of the voucher.', just: 'Write the justification.', rec: 'The recommended amount is more than the amount asked.', section: 'You cannot do this for that section.', what: 'Write what you need.', amount: 'Write the amount.', line: 'Choose the budget line.', prio: 'Choose the priority.', date: 'Choose the date.',
   reason: 'Say why it is an Emergency.', role: 'Your role cannot do this.', status: 'This request has changed in the meantime, so look at it again.', fields: 'Something is missing.', id: 'Not found.',
   pin: 'A PIN is needed.', email: 'One of the addresses is not complete. Put a comma between two addresses, 5 at most.', email_taken: 'Another person has one of these addresses.', email_admin: 'admin@cicetekelo.org is only for the administrators. Tick Site admin, or take this address off.', as: 'Only the person can change this, not who entered as them.', signin: 'Sign in again with Google.', not_linked: 'This Gmail is not linked to a name.', last_admin: 'At least one administrator must stay.', photo: 'The photo could not be read.', server: 'The database had a problem, so try again.', note: 'Write what should change.', over: 'This is more than what is left to pay.', food: 'Write the people, the quantity, the price and what is left in the store.', split: 'These items cannot be moved. Leave at least one item in this request.', items: 'Check the items: each one needs what you need, a quantity and a unit cost.', comment: 'Write the comment.', full: 'There are too many comments, so tell the administrator.' };
 function errText(e) { return ERR[e] || ('Not accepted (' + e + ').'); }
@@ -1443,10 +1443,18 @@ function fbar(id, fields, n, o) {
 }
 function fsearch(id, key, val, ph) { return '<label class="fin-fbar__q" for="' + id + '"><span class="fin-sr">Search</span>' + input(id, key, val, 'search', 'data-r="1" data-ks="1" placeholder="' + ph + '"') + '</label>'; }
 function options(list, val) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val == null ? '' : val) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
-function lineOptions(code, val) {
-  var s = SEC[code]; if (!s) return '<option value="">Choose the section first</option>';
+/* a department without a budget: no lines, or only lines added in the app and still at K 0 */
+function noBud(code) { var s = SEC[code]; return !s || (!(s.total > 0) && s.lines.every(function (l) { return /-N\d+$/.test(l.id); })); }
+function canLine() { return !!S.me && finLineAdds(S.me); }
+/* the name written for a new line: the line that has this name already, or "new:" and the name */
+function newLineId(code, name) { var n = String(name || '').trim(), s = SEC[code], w = s && n ? s.lines.filter(function (l) { return l.name.toLowerCase() === n.toLowerCase(); })[0] : null; return w ? w.id : 'new:' + n; }
+function newLineField(i, code) { var f = S.ui.form; return field('Name of the new budget line', 'rq-newl' + i, input('rq-newl' + i, 'k' + i, f['k' + i], 'text', 'maxlength="120" autocomplete="off"'), 'It is added to ' + esc(secName(code)) + ' at K 0. The Director sees it.'); }
+/* first: the words of the empty choice; add: with New budget line */
+function lineOptions(code, val, first, add) {
+  if (!code) return '<option value="">Choose the section first</option>';
+  var s = SEC[code] || { lines: [] };
   var hide = S.me.role === 'head';
-  return options([['', 'Choose one']].concat(s.lines.filter(function (l) { return !hide || l.id === val || !lineFixed(l); }).map(function (l) { return [l.id, l.name]; })).concat([['none', 'Not in the budget']]), val);
+  return options([['', first || 'Choose one']].concat(s.lines.filter(function (l) { return !hide || l.id === val || !lineFixed(l); }).map(function (l) { return [l.id, l.name]; })).concat(add && canLine() ? [['__new', 'New budget line']] : []).concat([['none', 'Not in the budget']]), val);
 }
 
 function scrStart() {
@@ -1806,9 +1814,9 @@ function canSplit(ed) { return ed && !isDraft(ed) ? canItems(ed) : canDraft(ed);
 /* the items as they are written in the form now, in Kwacha */
 function formItems() {
   var f = S.ui.form, isF = isFoodForm(), k = curOf() && Number(f.rate) > 0 ? Number(f.rate) : 1, num = function (v) { var n = Number(v); return n > 0 ? n : 0; };
-  var nm = function (l) { return l === 'none' ? 'Not in the budget' : LINE[l] ? LINE[l].name : ''; }, pr = function (v) { return Math.round(num(v) * k * 100) / 100; };
-  var L = [{ line: f.line || '', lineName: nm(f.line), what: f.what || '', qty: isF ? num(f.fqty) : num(qty0()), price: pr(isF ? f.fprice : f.price), unit: isF ? f.funit || 'kg' : f.qunit || '', stock: isF && f.fstock !== '' ? f.fstock : null }];
-  xItems().forEach(function (x) { L.push({ line: x.line, lineName: nm(x.line), what: x.what, qty: num(xQty(x)), price: pr(x.price), unit: x.unit || (xFood(x.line) ? 'kg' : ''), stock: xFood(x.line) && x.stock !== '' ? x.stock : null }); });
+  var nm = function (l) { return l === 'none' ? 'Not in the budget' : LINE[l] ? LINE[l].name : String(l || '').indexOf('new:') === 0 ? l.slice(4) : ''; }, li = function (l, i) { return l === '__new' ? newLineId(f.section, f['k' + i]) : l || ''; }, pr = function (v) { return Math.round(num(v) * k * 100) / 100; };
+  var L = [{ line: li(f.line, 0), lineName: nm(li(f.line, 0)), what: f.what || '', qty: isF ? num(f.fqty) : num(qty0()), price: pr(isF ? f.fprice : f.price), unit: isF ? f.funit || 'kg' : f.qunit || '', stock: isF && f.fstock !== '' ? f.fstock : null }];
+  xItems().forEach(function (x) { L.push({ line: li(x.line, x.i), lineName: nm(li(x.line, x.i)), what: x.what, qty: num(xQty(x)), price: pr(x.price), unit: x.unit || (xFood(x.line) ? 'kg' : ''), stock: xFood(x.line) && x.stock !== '' ? x.stock : null }); });
   return L;
 }
 function draftSend(id) {
@@ -1860,14 +1868,18 @@ function scrNew() {
     h += field(S.me.role !== 'head' && reviewOn() ? 'On behalf of the department' : 'Department', 'rq-sec', '<select class="cyp-input in" id="rq-sec" data-f="section" data-r="1">' + options((dsecs.length > 1 ? [['', 'Choose one']] : []).concat(dsecs.map(function (c) { return [c, secName(c)]; })), f.section) + '</select>');
   }
   h += field('Supplier', 'rq-supplier', input('rq-supplier', 'supplier', f.supplier, 'text', 'maxlength="80" autocomplete="off" placeholder="Example: Shoprite Ndola"'), f.section && finPart(f.section) === 'C' ? 'Needed for the commercial departments.' : 'Leave it empty if you do not know it yet.');
-  var multi = canItems(ed), xs = multi ? xItems() : [], plain = plainAsk();
+  var multi = canItems(ed), xs = multi ? xItems() : [], plain = plainAsk(), askL = !plain || (canLine() && multi), lineF = function (i, id, key, val) {
+    return field(plain ? 'Budget line (optional)' : 'Budget line', id, '<select class="cyp-input in" id="' + id + '" data-f="' + key + '" data-r="1">' + lineOptions(f.section, val, plain ? 'The reviewer chooses it' : '', !item) + '</select>') + (val === '__new' && f.section ? newLineField(i, f.section) : '');
+  };
   if (!multi) f.nx = 0;
+  /* a department without a budget has nothing to choose: Not in the budget is already there */
+  if (!plain && f.section && noBud(f.section)) { if (!f.line) f.line = 'none'; xs.forEach(function (x) { if (!x.line) x.line = f['l' + x.i] = 'none'; }); }
   var peopleField = function () { return field('For how many people', 'rq-fpeople', input('rq-fpeople', 'fpeople', f.fpeople, 'number', 'min="1" inputmode="numeric"')); };
   if (!item) {
     if (xs.length) h += field('Name of the request', 'rq-title', input('rq-title', 'title', f.title, 'text', 'maxlength="120" placeholder="Example: bus service for November"'), 'One name for all the items together.') + '<div class="cyp-card card item"><div class="b">Item 1</div>';
     h += field('What are you requesting?', 'rq-what', input('rq-what', 'what', f.what, 'text', 'placeholder="Example: footballs"'));
     if (!f.emg) h += curField();
-    if (!plain) h += field('Budget line', 'rq-line', '<select class="cyp-input in" id="rq-line" data-f="line" data-r="1">' + lineOptions(f.section, f.line) + '</select>');
+    if (askL) h += lineF(0, 'rq-line', 'line', f.line);
   }
   if (isFoodForm()) {
     foodSync();
@@ -1899,7 +1911,7 @@ function scrNew() {
     x.qty = f['q' + i];
     h += '<div class="cyp-card card item"><div class="b">Item ' + (i + 1) + '</div>' +
       field('What do you need?', 'rq-what' + i, input('rq-what' + i, 'w' + i, f['w' + i], 'text')) +
-      (plain ? '' : field('Budget line', 'rq-line' + i, '<select class="cyp-input in" id="rq-line' + i + '" data-f="l' + i + '" data-r="1">' + lineOptions(f.section, x.line) + '</select>')) +
+      (askL ? lineF(i, 'rq-line' + i, 'l' + i, x.line) : '') +
       (fd ? field('Quantity', 'rq-qty' + i, q) + field('Unit', 'rq-unit' + i, '<select class="cyp-input in" id="rq-unit' + i + '" data-f="u' + i + '" data-r="1">' + options([['kg', 'kg'], ['litres', 'litre'], ['pieces', 'piece'], ['items', 'item'], ['trays', 'tray'], ['bags', 'bag']], un) + '</select>') +
           field(costLab(), 'rq-price' + i, pr) + field('Left in the store now, in ' + esc(un), 'rq-stock' + i, input('rq-stock' + i, 's' + i, f['s' + i], 'number', 'min="0" inputmode="decimal"'))
         : '<div class="fin-qty">' + field('Quantity', 'rq-qty' + i, q) + field('Unit', 'rq-unit' + i, unitSel('rq-unit' + i, 'u' + i, f['u' + i])) + field(costLab(), 'rq-price' + i, pr) + '</div>') +
@@ -2274,7 +2286,7 @@ function scrReview() {
     var val = f['rl' + i] || '';
     h += field(n > 1 ? (i + 1) + '. ' + esc(it.what) : 'Budget line for ' + esc(it.what), 'rv-line' + i, '<select class="cyp-input in" id="rv-line' + i + '" data-f="rl' + i + '" data-r="1">' + revLineOptions(r, val) + '</select>') +
       (val === '__new' ? field('Name of the new budget line', 'rv-newl' + i, input('rv-newl' + i, 'rn' + i, f['rn' + i], 'text', 'maxlength="120" autocomplete="off"'), 'It is added to ' + esc(secName(r.section)) + ' at K 0. The Director sees it and writes its amount in Budget.') : '') +
-      (val === 'none' && finPart(r.section) === 'S' ? field('Activity of this expense', 'rv-act' + i, revActSelect(r, i, f['ra' + i] || '')) : '') +
+      (val === 'none' && finPart(r.section) === 'S' && !noBud(r.section) ? field('Activity of this expense', 'rv-act' + i, revActSelect(r, i, f['ra' + i] || '')) : '') +
       field(n > 1 ? 'Account of item ' + (i + 1) : 'Account', 'rv-acct' + i, revAcctSel(r, i, f['rk' + i])) +
       (i === 0 && n > 1 && val ? '<button type="button" class="cyp-btn btn" data-a="revAll">Same line for the ' + n + ' items</button>' : '');
   });
@@ -3360,7 +3372,7 @@ function budFromRows(rows) {
     if (tot == null) tot = Math.round(q * u * f * 100) / 100; else if (Math.abs(tot - q * u * f) > 1 && u > 0) warns.push(at + name + ': total ' + money(tot) + ', not ' + money(Math.round(q * u * f)) + ' (quantity x unit cost x times). The total is kept.');
     var sc = byCode[code]; if (!sc) { sc = byCode[code] = { code: code, name: sname || secName(code), lines: [] }; secs.push(sc); }
     var id = get('Line code').toUpperCase();
-    if (id && (!/^[A-Z]{2,4}-\d{2,3}$/.test(id) || used[id])) { errs.push(at + 'line code ' + id + (used[id] ? ' is written twice.' : ' is not like ' + code + '-01.')); continue; }
+    if (id && (!/^[A-Z]{2,4}-N?\d{2,3}$/.test(id) || used[id])) { errs.push(at + 'line code ' + id + (used[id] ? ' is written twice.' : ' is not like ' + code + '-01.')); continue; }
     if (id) used[id] = 1;
     sc.lines.push([id, name.slice(0, 120), q, u, f, Math.round(tot * 100) / 100, get('Activity').slice(0, 60)]);
   }
@@ -4150,8 +4162,13 @@ function modal() {
     h += '<h1>Pay date</h1>' + (pr ? '<div class="s m">' + reqNo(pr) + ' · ' + esc(pr.what) + ' · ' + money(pr.amount) + '</div>' : '') + mField('Will be paid on', 'md-payon', 'date', 'date') + err +
       '<div class="btns"><button type="button" class="cyp-btn cyp-btn--primary btn pri" data-a="payOnSave">Save</button>' + (pr && pr.payOn ? '<button type="button" class="cyp-btn btn" data-a="payOnClear">Remove the date</button>' : '') + close + '</div>';
   }
+  if (x.type === 'bline') {
+    h += '<h1>Add a budget line</h1><div class="cyp-field field"><label for="bl-sec">Department</label><select class="cyp-input in" id="bl-sec" data-m="section">' + options([['', 'Choose one']].concat(DEPT_CODES.filter(deptOk).map(function (c) { return [c, secName(c)]; })), m.section) + '</select></div>' +
+      mField('Name of the line', 'bl-name', 'name', 'text', 'maxlength="120" autocomplete="off"') + '<div class="s">It starts at K 0. The Director writes its amount.</div>' + err +
+      '<div class="btns"><button type="button" class="cyp-btn cyp-btn--primary btn pri" id="bl-save" data-a="lineNewSave">Add the line</button>' + close + '</div>';
+  }
   if (x.type === 'dl') {
-    var secs = finSeesAll(S.me) && S.me.role !== 'viewer' || S.me.admin ? FIN_BUDGET.sections.map(function (s) { return s.code; }) : S.me.sections;
+    var secs = finSeesAll(S.me) && S.me.role !== 'viewer' || S.me.admin ? DEPT_CODES.filter(deptOk) : S.me.sections;
     if (!m.section && secs.length === 1) m.section = secs[0];
     h += '<h1>' + (x.id ? 'Change the date' : 'Add a date') + '</h1>' +
       (secs.length > 1 ? '<div class="cyp-field field"><label for="dl-sec">Section</label><select class="cyp-input in" id="dl-sec" data-m="section" data-r="1">' + options([['', 'Choose one']].concat(secs.map(function (c) { return [c, secName(c)]; })), m.section) + '</select></div>' : '') +
@@ -5299,8 +5316,10 @@ function dpRaw(y, code) {
 }
 function dpDraft(code) {
   var f = S.ui.form, y0 = FIN_BUDGET.year, y = Number(f.dpYear) === y0 + 1 ? y0 + 1 : y0, key = code + y; if (f.dpB && f.dpB.key === key) return f.dpB;
-  var raw = dpRaw(y, code), from = 0; if (!raw && y === y0 + 1) { raw = SEC[code] ? { lines: SEC[code].lines.filter(function (l) { return /-\d{2,3}$/.test(l.id); }).map(function (l) { return [l.id, l.name, l.qty, l.unit, l.freq, l.total, l.act]; }) } : null; from = raw ? y0 : 0; }
-  var pv = y === y0 && SEC[code] ? SEC[code].lines.filter(function (l) { return l.prov; })[0] : null, rows = (raw ? raw.lines : []).map(function (l) { return { id: l[0], name: l[1], act: l[6] || '', freq: String(l[4] || ''), total: String(l[5]), was: l.slice() }; });
+  var raw = dpRaw(y, code), from = 0; if (!raw && y === y0 + 1) { raw = SEC[code] ? { lines: SEC[code].lines.filter(function (l) { return /-N?\d{2,3}$/.test(l.id); }).map(function (l) { return [l.id, l.name, l.qty, l.unit, l.freq, l.total, l.act]; }) } : null; from = raw ? y0 : 0; }
+  /* the lines added in a request or in Budget (code -N01) are not in the budget written yet */
+  var add = y === y0 && SEC[code] ? SEC[code].lines.filter(function (l) { return /-N\d+$/.test(l.id) && !(raw && raw.lines.some(function (z) { return z[0] === l.id; })); }) : [];
+  var pv = y === y0 && SEC[code] ? SEC[code].lines.filter(function (l) { return l.prov; })[0] : null, rows = (raw ? raw.lines : []).map(function (l) { return { id: l[0], name: l[1], act: l[6] || '', freq: String(l[4] || ''), total: String(l[5]), was: l.slice() }; }).concat(add.map(function (l) { return { id: l.id, name: l.name, act: '', freq: '', total: '0', was: null }; }));
   if (pv && rows.length) { var pr = rows.filter(function (r) { return r.id === pv.id; })[0]; if (pr) pr.total = String(pv.total); else rows.push({ id: pv.id, name: pv.name, act: '', freq: '', total: String(pv.total), was: null }); }
   return (f.dpB = { key: key, code: code, year: y, from: from, has: !!raw && !from, rows: rows, dirty: false });
 }
@@ -5335,9 +5354,10 @@ function factOf(f) { return f.emg ? null : factList(f.section).filter(function (
 function scrBudHub() {
   var me = S.me, k = kind(), b = function (id, a, data, icon, label) { return '<button type="button" class="cyp-btn btn user" id="' + id + '" data-a="' + a + '"' + (data ? ' data-id="' + data + '"' : '') + '>' + di(icon) + '<span class="fin-grow">' + label + '</span>' + goIcon() + '</button>'; };
   var mbs = S.ui.form.mbSec; if (mbs && mbCodes().indexOf(mbs) >= 0) return scrMbSec(mbs);
-  var first = me.role === 'accountant', h = '<main><h1>Budget</h1>' + (k !== 'old' && !comRev() ? moneyStrip() : '') + (first ? mbTable() : '') + '<div class="list" id="bud-list">';
+  var first = me.role === 'accountant', h = '<main><h1>Budget</h1>' + (k !== 'old' && !comRev() ? moneyStrip() : '') + (S.thanks && canLine() ? '<div class="cyp-banner cyp-banner--ok box ok" role="status" id="bl-thanks">' + di('circle-check') + esc(S.thanks) + '</div>' : '') + (first ? mbTable() : '') + '<div class="list" id="bud-list">';
   if (k === 'dir' || k === 'view') h += b('more-fund', 'tab', 'fund', 'wallet', 'Funding and cash');
   h += b('more-bud', 'budget', '', 'bar-chart-3', 'Budget ' + FIN_BUDGET.year);
+  if (canLine()) h += b('more-line', 'lineNew', '', 'plus', 'Add a budget line');
   if (k === 'dir' || k === 'view' || me.role === 'accountant') h += b('more-dead', 'tab', 'dead', 'calendar', 'Plan');
   else if (finSeesAll(me)) h += b('more-plan', 'planOpen', '', 'calendar', 'Plan');
   if (finSeesAll(me)) h += b('more-year', 'tab', 'year', 'calendar-check', 'Year ' + FIN_BUDGET.year + ': projection and closing') + b('more-report', 'repOpen', '', 'book-open', 'History and report');
@@ -6035,6 +6055,9 @@ var H = {
     var f = S.ui.form, isF = isFoodForm(), itemF = isItemForm(); amtSync();
     var ptEd = f.editId ? finFind(V().requests, f.editId) : null, xs = canItems(ptEd) ? xItems() : [];
     var anyFood = isF || xs.some(function (x) { return xFood(x.line); }), q0 = isF || itemF ? 1 : qty0();
+    /* a new line goes as "new:" and its name; the database gives it its code */
+    var nlMiss = 0, lineId = function (l, i) { if (l !== '__new') return l; if (!String(f['k' + i] || '').trim()) { nlMiss++; return l; } return newLineId(f.section, f['k' + i]); };
+    var fl0 = lineId(f.line, 0); xs.forEach(function (x) { x.line = lineId(x.line, x.i); });
     var miss = [], amount = Number(f.amount), short = isShort(), plain = plainAsk();
     if (!f.section) miss.push('the department'); if (!String(f.what || '').trim()) miss.push('what you need');
     if (anyFood && !(Number(f.fpeople) >= 1)) miss.push('the people');
@@ -6048,10 +6071,10 @@ var H = {
       if (fd && (x.stock === '' || x.stock == null || !(Number(x.stock) >= 0))) miss.push('what is left in the store' + of);
     });
     var multi = canItems(ptEd) && (xs.length > 0 || (!isF && q0 !== 1) || (!isF && !itemF && !!f.qunit) || plain), parts = null;
-    if (isItemForm()) { var gp = monthLine(f.section, f.line, f.month); if (gp && gp.dates.length > 1 && amount > 0) parts = splitParts(amount, gp.dates); }
+    if (isItemForm()) { var gp = monthLine(f.section, fl0, f.month); if (gp && gp.dates.length > 1 && amount > 0) parts = splitParts(amount, gp.dates); }
     else if (ptEd && ptEd.parts && ptEd.parts.length > 1 && amount > 0) parts = splitParts(amount, ptEd.parts.map(function (p) { return p.date; }));
     var fd = isF ? { people: Number(f.fpeople), qty: Number(f.fqty), unit: f.funit || 'kg', price: Number(f.fprice), stock: Number(f.fstock) } : null;
-    if (!f.line && !plain) miss.push('the budget line'); if (!f.prio && !plain) miss.push('the priority'); if (!finIsDate(f.needed)) miss.push('the date');
+    if (!fl0 && !plain) miss.push('the budget line'); if (nlMiss) miss.push('the name of the new budget line'); if (!f.prio && !plain) miss.push('the priority'); if (!finIsDate(f.needed)) miss.push('the date');
     if (askWhy() && !f.planned) miss.push('whether it was planned');
     if (f.emg && !String(f.why || '').trim()) miss.push('why it is an emergency');
     if (short && !f.reason) miss.push('why it is an Emergency'); if (short && !String(f.why || '').trim()) miss.push('a few words to explain');
@@ -6059,10 +6082,10 @@ var H = {
     if (f.section && finPart(f.section) === 'C' && !String(f.supplier || '').trim()) miss.push('the supplier');
     if (multi && xs.length && !String(f.title || '').trim()) miss.push('the name of the request');
     if (miss.length) { S.ui.err = 'Still missing: ' + miss.join(', ') + '.'; return render(); }
-    var nameOf = function (l) { return l === 'none' ? 'Not in the budget' : (LINE[l] ? LINE[l].name : ''); }, lname = nameOf(f.line), again = !!f.editId, items = null, title = f.what;
+    var nameOf = function (l) { return String(l).indexOf('new:') === 0 ? String(l).slice(4) : l === 'none' ? 'Not in the budget' : (LINE[l] ? LINE[l].name : ''); }, lname = nameOf(fl0), again = !!f.editId, items = null, title = f.what;
     if (multi) {
       /* the rows of the paper form: what, quantity, unit cost, each on its budget line */
-      items = [{ line: f.line, lineName: lname, what: f.what, qty: isF ? Number(f.fqty) : q0, price: isF ? Number(f.fprice) : Number(f.price), unit: isF ? (f.funit || 'kg') : (f.qunit || ''), stock: isF ? Number(f.fstock) : null }];
+      items = [{ line: fl0, lineName: lname, what: f.what, qty: isF ? Number(f.fqty) : q0, price: isF ? Number(f.fprice) : Number(f.price), unit: isF ? (f.funit || 'kg') : (f.qunit || ''), stock: isF ? Number(f.fstock) : null }];
       xs.forEach(function (x) { var fx = xFood(x.line); items.push({ line: x.line, lineName: nameOf(x.line), what: x.what, qty: xQty(x), price: Number(x.price), unit: fx ? (x.unit || 'kg') : (x.unit || ''), stock: fx ? Number(x.stock) : null }); });
       title = String(f.title || '').trim() || (String(f.what).trim() + (xs.length ? ' and ' + xs.length + ' more' : ''));
       amount = formTotal(); fd = null; parts = null;
@@ -6076,18 +6099,20 @@ var H = {
       else if (fd) { fd.price = Rx(fd.price); amount = Math.round(fd.qty * fd.price * 100) / 100; } else amount = Rx(amount);
       if (parts) parts = splitParts(amount, parts.map(function (x) { return x.date; }));
     }
-    var res = again ? act('req_edit', { id: f.editId, forAct: factOf(f), section: f.section, what: title, amount: amount, line: f.line, lineName: lname, prio: f.prio, needed: f.needed, ends: f.ends || '', pay: f.pay, food: fd, parts: parts, items: items, people: ppl, reason: f.reason || '', why: f.why || '', purpose: askWhy() ? f.purpose || '' : undefined, supplier: f.supplier || '', friday: !!f.friday, salary: ptEd && ptEd.draft ? !!f.salary : undefined, cur: curX.cur, curAmount: curX.curAmount, rate: curX.rate, planned: askWhy() ? f.planned || '' : undefined, photo: f.photo || null, more: f.more || [], drop: f.drop || [], reimb: !!f.reimb })
-      : act('req_new', { id: rid, forAct: factOf(f), now: !!f.emg, behalf: f.behalf || '', section: f.section, what: title, amount: amount, line: f.line, lineName: lname, prio: f.prio, needed: f.needed, ends: f.ends || '', pay: f.pay, food: fd, parts: parts, items: items, people: ppl, reason: f.reason || '', why: f.why || '', purpose: askWhy() ? f.purpose || '' : '', planned: askWhy() ? f.planned || '' : (f.plan || isItemForm() ? 'yes' : ''), deadline: f.deadline || '', plan: f.plan || '', photo: f.photo || null, more: f.more || [], drop: f.drop || [], reimb: !!f.reimb, salary: !!f.salary, created: today(), supplier: f.supplier || '', friday: !!f.friday, cur: curX.cur, curAmount: curX.curAmount, rate: curX.rate });
+    /* Chiwele chooses a line and the request is still reviewed; one that was already reviewed goes on as before */
+    var rv = plain && canLine() && !(ptEd && ptEd.revBy && !ptEd.draft);
+    var res = again ? act('req_edit', { id: f.editId, rv: rv, forAct: factOf(f), section: f.section, what: title, amount: amount, line: fl0, lineName: lname, prio: f.prio, needed: f.needed, ends: f.ends || '', pay: f.pay, food: fd, parts: parts, items: items, people: ppl, reason: f.reason || '', why: f.why || '', purpose: askWhy() ? f.purpose || '' : undefined, supplier: f.supplier || '', friday: !!f.friday, salary: ptEd && ptEd.draft ? !!f.salary : undefined, cur: curX.cur, curAmount: curX.curAmount, rate: curX.rate, planned: askWhy() ? f.planned || '' : undefined, photo: f.photo || null, more: f.more || [], drop: f.drop || [], reimb: !!f.reimb })
+      : act('req_new', { id: rid, rv: rv, forAct: factOf(f), now: !!f.emg, behalf: f.behalf || '', section: f.section, what: title, amount: amount, line: fl0, lineName: lname, prio: f.prio, needed: f.needed, ends: f.ends || '', pay: f.pay, food: fd, parts: parts, items: items, people: ppl, reason: f.reason || '', why: f.why || '', purpose: askWhy() ? f.purpose || '' : '', planned: askWhy() ? f.planned || '' : (f.plan || isItemForm() ? 'yes' : ''), deadline: f.deadline || '', plan: f.plan || '', photo: f.photo || null, more: f.more || [], drop: f.drop || [], reimb: !!f.reimb, salary: !!f.salary, created: today(), supplier: f.supplier || '', friday: !!f.friday, cur: curX.cur, curAmount: curX.curAmount, rate: curX.rate });
     if (!res.ok) { S.ui.err = errText(res.error); return render(); }
     if (ptEd && ptEd.draft) again = false;
     var wasEmg = !!f.emg; S.ui.form = {};
-    var sent = finFind(V().requests, rid), rv = !!sent && sent.status === 'Review';
+    var sent = finFind(V().requests, rid), inRev = !!sent && sent.status === 'Review';
     if (wasEmg) { go('decide'); S.thanks = 'Approved: ' + (sent ? reqNo(sent) + ', ' + money(sent.amount) : '') + '.'; return render(); }
-    go('mine'); S.ui.msg = rv ? (again ? 'Sent again for the review.' : 'Sent for the review.') : (again ? 'Sent again to the Director.' : 'Sent to the Director.'); render();
+    go('mine'); S.ui.msg = inRev ? (again ? 'Sent again for the review.' : 'Sent for the review.') : (again ? 'Sent again to the Director.' : 'Sent to the Director.'); render();
   },
   itemAdd: function () {
     var f = S.ui.form, n = (Number(f.nx) || 0) + 1; if (n > 11) return;
-    f.nx = n; f['w' + n] = ''; f['l' + n] = plainAsk() ? '' : n === 1 ? (f.line || '') : (f['l' + (n - 1)] || ''); f['q' + n] = null; f['u' + n] = ''; f['p' + n] = ''; f['s' + n] = '';
+    f.nx = n; f['w' + n] = ''; f['l' + n] = plainAsk() ? '' : n === 1 ? (f.line || '') : (f['l' + (n - 1)] || ''); f['k' + n] = f['l' + n] === '__new' ? f['k' + (n - 1)] || '' : ''; f['q' + n] = null; f['u' + n] = ''; f['p' + n] = ''; f['s' + n] = '';
     S.ui.err = ''; S.ui.keepScroll = true; render();
     var el = document.getElementById('rq-what' + n); if (el) { el.focus(); if (el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }
   },
@@ -6124,8 +6149,8 @@ var H = {
   },
   itemDel: function (el) {
     var f = S.ui.form, n = Number(f.nx) || 0, k = Number(el.dataset.id); if (!(k >= 1 && k <= n)) return;
-    for (var i = k; i < n; i++) ['w', 'l', 'q', 'u', 'p', 's', 'v'].forEach(function (c) { f[c + i] = f[c + (i + 1)]; });
-    ['w', 'l', 'q', 'u', 'p', 's', 'v'].forEach(function (c) { delete f[c + n]; });
+    for (var i = k; i < n; i++) ['w', 'l', 'k', 'q', 'u', 'p', 's', 'v'].forEach(function (c) { f[c + i] = f[c + (i + 1)]; });
+    ['w', 'l', 'k', 'q', 'u', 'p', 's', 'v'].forEach(function (c) { delete f[c + n]; });
     f.nx = n - 1; S.ui.err = ''; S.ui.keepScroll = true; render();
   },
   openReq: function (el) { var r = finFind(V().requests, el.dataset.id); openModal({ type: 'req', id: el.dataset.id }, r && r.status === 'Paid' && !r.receipt ? { spent: String(r.amount) } : {}); },
@@ -6252,6 +6277,7 @@ var H = {
       g.nx = r.items.length - 1;
       r.items.slice(1).forEach(function (it, j) { var i = j + 1; g['w' + i] = it.what; g['l' + i] = it.line; g['q' + i] = String(it.qty); g['u' + i] = it.unit || ''; g['p' + i] = String(it.price); g['s' + i] = it.stock != null ? String(it.stock) : ''; });
     }
+    for (var nk = 0; nk <= (Number(S.ui.form.nx) || 0); nk++) { var nq = nk ? 'l' + nk : 'line', nv = String(S.ui.form[nq] || ''); if (nv.indexOf('new:') === 0) { S.ui.form[nq] = '__new'; S.ui.form['k' + nk] = nv.slice(4); } }
     if (isDraft(r) && r.items) {
       /* a quantity or a cost not written yet is empty, and a draft fills both kinds of form */
       var gd = S.ui.form, em0 = function (o) { ['qty', 'price', 'amount', 'fqty', 'fprice'].forEach(function (q) { if (o[q] === '0') o[q] = ''; }); };
@@ -6286,7 +6312,7 @@ var H = {
     var ls = revLines(r, f);
     if (ls.some(function (x) { return x.newl && !x.lineName; })) { S.ui.err = 'Write the name of the new budget line.'; return render(); }
     if (ls.some(function (x) { return !x.line; })) { S.ui.err = ls.length === 1 ? 'Choose the budget line.' : 'Choose the budget line of every item.'; return render(); }
-    if (finPart(r.section) === 'S' && ls.some(function (x) { return x.line === 'none' && !x.act; })) { S.ui.err = ERR.act; return render(); }
+    if (finPart(r.section) === 'S' && !noBud(r.section) && ls.some(function (x) { return x.line === 'none' && !x.act; })) { S.ui.err = ERR.act; return render(); }
     if (!f.prio && !r.prio) { S.ui.err = 'Choose the priority.'; return render(); }
     var kR = 1; if (r.cur && r.stage !== 'E') { if (!(Number(f.rrate) > 0)) { S.ui.err = ERR.rate; return render(); } kR = Number(f.rrate) / r.rate; }
     var rec = revItems(r, f); if (!rec) { S.ui.err = 'Write the quantities and unit costs as numbers.'; return render(); }
@@ -6295,7 +6321,7 @@ var H = {
     if (!(tot > 0)) { S.ui.err = 'The recommended total is zero. To refuse the request, choose Do not recommend.'; return render(); }
     var bud = revBudget(r, f, rec), why = justWhy(r, f, rec, bud), wasE0 = r.stage === 'E';
     if (why.length && !String(f.just || '').trim()) { S.ui.err = 'Write a note for the Director: ' + why.join(', ') + '.'; return render(); }
-    var wasE = r.stage === 'E', res = act('req_review', { id: r.id, lines: ls, prio: f.prio || r.prio, items: rec.map(function (x) { return { qty: x.qty, price: x.price }; }), nature: f.nat, banana: f.ban || '', recommend: f.recm, just: f.just || '', note: f.rnote || '', pay: f.rpay, next: wasE0 ? f.rnext || '' : undefined, over: bud.some(function (b) { return b.left < 0; }), rate: kR !== 1 || (r.cur && r.stage !== 'E') ? Number(f.rrate) : undefined });
+    var wasE = r.stage === 'E', res = act('req_review', { id: r.id, noBud: noBud(r.section), lines: ls, prio: f.prio || r.prio, items: rec.map(function (x) { return { qty: x.qty, price: x.price }; }), nature: f.nat, banana: f.ban || '', recommend: f.recm, just: f.just || '', note: f.rnote || '', pay: f.rpay, next: wasE0 ? f.rnext || '' : undefined, over: bud.some(function (b) { return b.left < 0; }), rate: kR !== 1 || (r.cur && r.stage !== 'E') ? Number(f.rrate) : undefined });
     if (!res.ok) { S.ui.err = errText(res.error); return render(); }
     S.ui.form = {}; go('review'); S.ui.msg = wasE ? 'Sent to the finance review.' : 'Sent to the Director.'; render();
   },
@@ -6547,6 +6573,14 @@ var H = {
     if (bad) S.notices.push(bad); else if (did) { S.thanks = 'Saved.'; f.monEdit = false; } else S.notices.push('Write the money expected or the money received.');
     Object.keys(f).forEach(function (k) { if (k === 'mexp' || k === 'meur' || k === 'mrate' || /^[td]\d+$/.test(k)) delete f[k]; });
     render();
+  },
+  lineNew: function () { S.thanks = ''; openModal({ type: 'bline' }, { section: '', name: '' }); },
+  lineNewSave: function () {
+    var m = S.ui.m, n = String(m.name || '').trim(), stop = function (t) { S.ui.merr = t; render(); };
+    if (!m.section) return stop('Choose the department.'); if (!n) return stop('Write the name of the line.');
+    if (newLineId(m.section, n).indexOf('new:') !== 0) return stop(secName(m.section) + ' already has this line.');
+    var r = act('line_add', { section: m.section, name: n }); if (!r.ok) return stop(errText(r.error));
+    S.ui.modal = null; S.ui.m = {}; S.thanks = n + ' added to ' + secName(m.section) + '.'; render(); window.scrollTo(0, 0);
   },
   dlNew: function () { openModal({ type: 'dl', id: '' }, { section: S.me.sections.length === 1 ? S.me.sections[0] : '' }); },
   dlEdit: function (el) { var x = finFind(V().deadlines, el.dataset.id); if (!x) return; openModal({ type: 'dl', id: x.id }, { section: x.section, what: x.what, amount: x.amount, line: x.line, date: x.date, monthly: x.repeat === 'monthly', cash: x.pay === 'cash' }); },
@@ -6878,7 +6912,7 @@ document.addEventListener('input', function (ev) {
   if (S.ui.err && (t.dataset.f || t.dataset.m)) { S.ui.err = ''; var eb = document.querySelector('main .box.err'); if (eb) eb.remove(); }
   if (t.dataset.f) {
     S.ui.form[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value;
-    if (t.dataset.f === 'section') { S.ui.form.line = ''; for (var xi = 1; xi <= (Number(S.ui.form.nx) || 0); xi++) S.ui.form['l' + xi] = ''; }
+    if (t.dataset.f === 'section') { S.ui.form.line = ''; for (var xi = 0; xi <= (Number(S.ui.form.nx) || 0); xi++) { if (xi) S.ui.form['l' + xi] = ''; delete S.ui.form['k' + xi]; } }
     if (t.dataset.f === 'month') formMonth();
     if (t.dataset.vp) vePreview();
     if (t.dataset.r) { if (t.dataset.ks) S.ui.keepScroll = true; render(); return; }
