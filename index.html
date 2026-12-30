@@ -239,7 +239,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.66';
+var FIN_VERSION = 'beta 1.67';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -583,11 +583,12 @@ function V() {
     if (op.d && op.d.id) pend[op.d.id] = 1;
   });
   db.requests.forEach(function (r) { if (pend[r.id]) r.pending = true; if (isNew[r.id]) r.no = ''; });
+  db.requests = db.requests.filter(function (r) { return !r.erased; });
   ACCT = {}; FIN_ACCTS.forEach(function (a) { ACCT[a[0]] = { id: a[0], name: a[1], part: a[2] }; });
   db.me = me; S._v = db; return db;
 }
 function fresh() { S._v = null; }
-var ERR = { drop_v: 'This request is on a payment voucher. Cancel the voucher, or take the request off it, then try again.', reason2: 'Write why it is cancelled.', accts: 'Choose two different accounts, and an amount for each one.', acct_v: 'This request is on a payment voucher. Take it off the voucher first, then change the account.', decided: 'The other Director already decided this request, so your decision was not saved.', voucher: 'This payment is on a voucher. Cancel the voucher first, then undo the payment.', bud_same: 'Choose two different lines.', bud_part: 'Money cannot move between the social and the commercial part.', bud_done: 'This change was already decided or taken back.', bud_moved: 'A budget change was approved after the starting budget was saved, so it stays as it is.', newline: 'This department has too many added lines. Choose one of them.', dept_used: 'This department has a request, a bank balance or a budget, so it stays.', dept_name: 'There is already a department with this name.', dept_code: 'This department cannot be added with this name. Change the name a little.', item: 'One of the items is already on another voucher.', given: 'Money is already written on this voucher. Take that payment back first.', many: 'A voucher takes 30 requests at most.', proof: 'The proof of a transfer is missing.', stored: 'This voucher is already stored.', receipt_in: 'The receipt is already in, so it cannot change.', proof_in: 'The proof of the transfer is already in, so it cannot change.', rate: 'Write the exchange rate: Kwacha for 1 unit of the currency.', busy: 'The database is moving to its new place, so what you wrote stays on this phone and is sent in a few minutes.', budget: 'The budget is not complete, because a section or a line is missing something.', year: 'This is not the open year.', nobudget: 'Upload the budget of next year first.', money: 'There is not enough money in the account for this request. Take back an approved request that is not paid yet, or write the new balance in From the bank.', act: 'Choose the activity of each expense not in the budget.', receipts: 'Receipts of earlier months are missing for this section, so bring them first.', withdrawn: 'The money of this voucher is already out of the bank.', bank: 'Choose the bank account of the voucher.', just: 'Write the justification.', rec: 'The recommended amount is more than the amount asked.', section: 'You cannot do this for that section.', what: 'Write what you need.', amount: 'Write the amount.', line: 'Choose the budget line.', prio: 'Choose the priority.', date: 'Choose the date.',
+var ERR = { who: 'Choose the person.', drop_v: 'This request is on a payment voucher. Cancel the voucher, or take the request off it, then try again.', reason2: 'Write why it is cancelled.', accts: 'Choose two different accounts, and an amount for each one.', acct_v: 'This request is on a payment voucher. Take it off the voucher first, then change the account.', decided: 'The other Director already decided this request, so your decision was not saved.', voucher: 'This payment is on a voucher. Cancel the voucher first, then undo the payment.', bud_same: 'Choose two different lines.', bud_part: 'Money cannot move between the social and the commercial part.', bud_done: 'This change was already decided or taken back.', bud_moved: 'A budget change was approved after the starting budget was saved, so it stays as it is.', newline: 'This department has too many added lines. Choose one of them.', dept_used: 'This department has a request, a bank balance or a budget, so it stays.', dept_name: 'There is already a department with this name.', dept_code: 'This department cannot be added with this name. Change the name a little.', item: 'One of the items is already on another voucher.', given: 'Money is already written on this voucher. Take that payment back first.', many: 'A voucher takes 30 requests at most.', proof: 'The proof of a transfer is missing.', stored: 'This voucher is already stored.', receipt_in: 'The receipt is already in, so it cannot change.', proof_in: 'The proof of the transfer is already in, so it cannot change.', rate: 'Write the exchange rate: Kwacha for 1 unit of the currency.', busy: 'The database is moving to its new place, so what you wrote stays on this phone and is sent in a few minutes.', budget: 'The budget is not complete, because a section or a line is missing something.', year: 'This is not the open year.', nobudget: 'Upload the budget of next year first.', money: 'There is not enough money in the account for this request. Take back an approved request that is not paid yet, or write the new balance in From the bank.', act: 'Choose the activity of each expense not in the budget.', receipts: 'Receipts of earlier months are missing for this section, so bring them first.', withdrawn: 'The money of this voucher is already out of the bank.', bank: 'Choose the bank account of the voucher.', just: 'Write the justification.', rec: 'The recommended amount is more than the amount asked.', section: 'You cannot do this for that section.', what: 'Write what you need.', amount: 'Write the amount.', line: 'Choose the budget line.', prio: 'Choose the priority.', date: 'Choose the date.',
   reason: 'Say why it is an Emergency.', role: 'Your role cannot do this.', status: 'This request has changed in the meantime, so look at it again.', fields: 'Something is missing.', id: 'Not found.',
   pin: 'A PIN is needed.', email: 'One of the addresses is not complete. Put a comma between two addresses, 5 at most.', email_taken: 'Another person has one of these addresses.', email_admin: 'admin@cicetekelo.org is only for the administrators. Tick Site admin, or take this address off.', as: 'Only the person can change this, not who entered as them.', signin: 'Sign in again with Google.', not_linked: 'This Gmail is not linked to a name.', last_admin: 'At least one administrator must stay.', photo: 'The photo could not be read.', server: 'The database had a problem, so try again.', note: 'Write what should change.', over: 'This is more than what is left to pay.', food: 'Write the people, the quantity, the price and what is left in the store.', split: 'These items cannot be moved. Leave at least one item in this request.', items: 'Check the items: each one needs what you need, a quantity and a unit cost.', comment: 'Write the comment.', full: 'There are too many comments, so tell the administrator.' };
 function errText(e) { return ERR[e] || ('Not accepted (' + e + ').'); }
@@ -673,7 +674,7 @@ function workNote(o) {
 /* beta 1.63: the changes the database did not accept: what it was, why, and for a request all that was written in it */
 S.refused = [];
 var REF_FORM = ['req_new', 'req_edit', 'req_draft'];
-var REF_WORD = { req_new: 'New request', req_edit: 'Request sent again', req_draft: 'Draft', decide: 'Decision', req_review: 'Review', req_check: 'Money check', req_split: 'Items moved', req_take: 'Request taken back', req_cancel: 'Request cancelled', req_drop: 'Approved request cancelled', pay: 'Payment', unpay: 'Payment undone', voucher_save: 'Voucher', voucher_withdraw: 'Money from the bank', voucher_cancel: 'Voucher cancelled', rcpt_photo: 'Receipt', filed: 'Receipt tick', quote_add: 'Document', bud_ask: 'Budget change', bud_decide: 'Budget decision', week_money: 'Balance', user_save: 'Person' };
+var REF_WORD = { req_new: 'New request', req_edit: 'Request sent again', req_draft: 'Draft', decide: 'Decision', req_review: 'Review', req_check: 'Money check', req_split: 'Items moved', req_take: 'Request taken back', req_cancel: 'Request cancelled', req_drop: 'Approved request cancelled', rev_turn: 'Request sent back', rev_cancel: 'Request cancelled', rev_delete: 'Request deleted', pay: 'Payment', unpay: 'Payment undone', voucher_save: 'Voucher', voucher_withdraw: 'Money from the bank', voucher_cancel: 'Voucher cancelled', rcpt_photo: 'Receipt', filed: 'Receipt tick', quote_add: 'Document', bud_ask: 'Budget change', bud_decide: 'Budget decision', week_money: 'Balance', user_save: 'Person' };
 function refPut() { KV.set('refused', S.refused); }
 function refAdd(op, err) {
   if (S.refused.some(function (x) { return x.id === op.id; })) return;
@@ -1459,7 +1460,7 @@ function head() {
   if (S.thanks) h += '<div class="cyp-banner cyp-banner--ok net ok" id="thanks-bar" role="status">' + di('circle-check') + esc(S.thanks) + (thanksUndoable() ? ' <button class="cyp-btn btn" id="thanks-undo" data-a="undoNow">Undo</button>' : '') + ' <button class="cyp-btn btn" data-a="noticeOk">Close</button></div>';
   if (S.me) V().requests.forEach(function (r) {
     if (!finDropTold(S.me, r)) return;
-    h += '<div class="cyp-banner cyp-banner--warn net" id="dropped-' + esc(r.id) + '" role="alert">' + di('triangle-alert') + '<span><b>Approved request cancelled:</b> ' + esc(r.what) + ' · ' + reqNo(r) + ' · ' + money(r.dropped.amount) + ' · ' + esc(r.dropped.by) + ', ' + day(finToday(r.dropped.at)) + ': ' + esc(r.dropped.note) + '</span> <button type="button" class="cyp-btn btn" data-a="dropOk" data-id="' + esc(r.id) + '">OK</button></div>';
+    h += '<div class="cyp-banner cyp-banner--warn net" id="dropped-' + esc(r.id) + '" role="alert">' + di('triangle-alert') + '<span><b>' + (r.dropped.rev ? 'Request cancelled' : 'Approved request cancelled') + ':</b> ' + esc(r.what) + ' · ' + reqNo(r) + ' · ' + money(r.dropped.amount) + ' · ' + esc(r.dropped.by) + ', ' + day(finToday(r.dropped.at)) + ': ' + esc(r.dropped.note) + '</span> <button type="button" class="cyp-btn btn" data-a="dropOk" data-id="' + esc(r.id) + '">OK</button></div>';
   });
   if (S.me) V().requests.forEach(function (r) {
     if (!r.undone || r.undone.seen || !(r.by === S.me.id || (S.me.sections || []).indexOf(r.section) >= 0)) return;
@@ -1848,7 +1849,7 @@ function scrMonthly() {
   var f = S.ui.form, ed = f.editId ? finFind(V().requests, f.editId) : null, lines = moLines();
   f.section = f.mSec; f.needed = f.mYm + '-01'; if (!f.pay) f.pay = 'bank';
   var h = '<main><h1>Monthly request</h1><div class="wrap"><span class="sec">' + secDisc(f.mSec) + esc(secName(f.mSec)) + '</span><span class="cyp-tag tag">' + ymText(f.mYm) + '</span></div>';
-  if (ed) h += '<div class="cyp-note cyp-note--warn box em"><div class="b" id="rq-askedby">' + esc(askedBy(ed)) + '</div><div>' + esc(ed.note) + '</div></div>';
+  if (ed) h += '<div class="cyp-note cyp-note--warn box em"><div class="b" id="rq-askedby">' + esc(askedBy(ed)) + '</div><div>' + esc(ed.note) + '</div>' + (ed.turned && ed.by === S.me.id ? '<div class="s" id="rq-turned">It was sent first with the name of ' + esc(ed.turned.from) + '.</div>' : '') + '</div>';
   h += '<div class="cyp-card card">';
   lines.forEach(function (l) {
     var off = !!f['x_' + l.line], id = 'mo-' + l.line;
@@ -1935,7 +1936,7 @@ function scrNew() {
     h += (S.me.sections.length > 1 || S.me.role !== 'head' ? '<div class="sec">' + esc(secName(f.section)) + '</div>' : '') + '<div class="s m">' + esc(repeatText({ line: f.line, n: 1 })) + '</div>' +
       field('For the month of', 'rq-month', '<select class="cyp-input in" id="rq-month" data-f="month" data-r="1">' + options(ms.map(function (m) { return [m, ymText(m)]; }), f.month) + '</select>');
   }
-  if (ed) h += (dft ? '<div class="cyp-note box info" id="rq-draftnote">' + (ed.splitFrom && finFind(V().requests, ed.splitFrom) ? 'Taken out of ' + (isDraft(finFind(V().requests, ed.splitFrom)) ? 'another draft' : reqNo(finFind(V().requests, ed.splitFrom))) + '. ' : '') + 'Only you see it until you send it.</div>' : '<div class="cyp-note cyp-note--warn box em"><div class="b" id="rq-askedby">' + esc(askedBy(ed)) + '</div><div>' + esc(ed.note) + '</div></div>') + (!ed.month && secs.length > 1 && secs.indexOf(ed.section) >= 0 ? field('Department', 'rq-sec', '<select class="cyp-input in" id="rq-sec" data-f="section" data-r="1">' + options(secs.map(function (c) { return [c, secName(c)]; }), f.section) + '</select>') : '<div class="sec">' + esc(secName(ed.section)) + '</div>');
+  if (ed) h += (dft ? '<div class="cyp-note box info" id="rq-draftnote">' + (ed.splitFrom && finFind(V().requests, ed.splitFrom) ? 'Taken out of ' + (isDraft(finFind(V().requests, ed.splitFrom)) ? 'another draft' : reqNo(finFind(V().requests, ed.splitFrom))) + '. ' : '') + 'Only you see it until you send it.</div>' : '<div class="cyp-note cyp-note--warn box em"><div class="b" id="rq-askedby">' + esc(askedBy(ed)) + '</div><div>' + esc(ed.note) + '</div>' + (ed.turned && ed.by === S.me.id ? '<div class="s" id="rq-turned">It was sent first with the name of ' + esc(ed.turned.from) + '.</div>' : '') + '</div>') + (!ed.month && secs.length > 1 && secs.indexOf(ed.section) >= 0 ? field('Department', 'rq-sec', '<select class="cyp-input in" id="rq-sec" data-f="section" data-r="1">' + options(secs.map(function (c) { return [c, secName(c)]; }), f.section) + '</select>') : '<div class="sec">' + esc(secName(ed.section)) + '</div>');
   else if (item) h += '';
   else if (secs.length) {
     if (S.me.role !== 'head' && reviewOn() && !f.emg) { var heads = V().users.filter(function (x) { return x.role === 'head' && x.active !== false; }).sort(byPosition); if (heads.length) h += field('Who asks', 'rq-behalf', '<select class="cyp-input in" id="rq-behalf" data-f="behalf">' + options([['', 'Myself']].concat(heads.map(function (x) { return [x.id, titleOf(x) + ' · ' + x.name]; })), f.behalf || '') + '</select>'); }
@@ -2333,7 +2334,7 @@ function eduTable() {
 function waitText(q) { return (S.waitDb === 'busy' ? 'The database is being moved. ' : 'The database does not answer now. ') + 'What you did stays on this ' + (isPhone() ? 'phone' : 'computer') + ' and is sent again by itself: ' + q + ' to send.'; }
 function sendState() { var n = myQueue().length; if (n && S.waitDb && S.online !== false) return '<div class="s m" id="send-state" role="status">' + esc(waitText(n)) + '</div>'; return '<div class="s m" id="send-state" role="status">' + (n ? (S.online === false ? 'Not sent yet because there is no network. It goes when the network is back, even after the app is closed and opened again.' : 'Sending to the database, and you can go on working.') : 'Saved in the database.') + '</div>'; }
 /* the requests this reviewer reviewed, the last step first (Clement, 1/12) */
-var REV_STEPS = ['Reviewed', 'Reviewed by the education office', 'Sent back by the reviewer'];
+var REV_STEPS = ['Reviewed', 'Reviewed by the education office', 'Sent back by the reviewer', 'Sent back to a different person', 'Cancelled by the reviewer'];
 function reviewedByMe() {
   var me = S.me.name, out = [];
   V().requests.forEach(function (r) { var t = r.trail || [], i; for (i = t.length - 1; i >= 0; i--) if ((t[i].by === me || finSameName(V().users, t[i].by, S.me)) && REV_STEPS.indexOf(t[i].what) >= 0) { out.push({ r: r, s: t[i] }); return; } });
@@ -2342,15 +2343,15 @@ function reviewedByMe() {
 function revDone() {
   var L = reviewedByMe(), all = !!S.ui.form.rvDoneAll, shown = all ? L : L.slice(0, 20);
   if (!L.length) return '<h2 class="heading-3" id="rv-done-title">Reviewed by you</h2><div class="s m" id="rv-done-none">No request reviewed by you yet.</div>';
-  var did = function (s) { return s.what === 'Sent back by the reviewer' ? 'Returned to the requester' : s.what === 'Reviewed by the education office' ? 'Sent to the finance review' : 'Sent to the Director'; };
+  var did = function (s, r) { return s.what === 'Sent back by the reviewer' ? 'Returned to the requester' : s.what === 'Sent back to a different person' ? 'Sent to ' + esc(r.byName) : s.what === 'Cancelled by the reviewer' ? 'Cancelled' : s.what === 'Reviewed by the education office' ? 'Sent to the finance review' : 'Sent to the Director'; };
   return '<h2 class="heading-3" id="rv-done-title">Reviewed by you</h2><div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="rv-done"><caption>' + plural(L.length, 'request', 'requests') + ', the last first</caption><thead><tr><th scope="col" class="fin-d">Reviewed</th><th scope="col">Request</th><th scope="col">You</th><th scope="col" class="num">Recom.</th>' + (isWide() ? TH3 : '<th scope="col">Now</th>') + '<th class="cyp-table__go"><span class="fin-sr">Open</span></th></tr></thead><tbody>' +
-    shown.map(function (o) { var r = o.r; return '<tr class="tap cyp-tr--link"' + lk('rvSee', r.id) + '><td class="fin-d">' + day(dayOf(o.s.at)) + '</td><td><b>' + esc(r.what) + '</b><div class="s m">' + reqNo(r) + ' · ' + esc(secName(r.section)) + subAsk(r) + '</div></td><td>' + did(o.s) + (/not recommended/.test(o.s.detail || '') ? '<div class="s cyp-text-danger">not recommended</div>' : '') + '</td><td class="num">' + kw(recOf(r)) + '</td>' + (isWide() ? td3(r) : '<td>' + esc(statusText(r)) + '</td>') + '<td class="cyp-table__go">' + goIcon() + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+    shown.map(function (o) { var r = o.r; return '<tr class="tap cyp-tr--link"' + lk('rvSee', r.id) + '><td class="fin-d">' + day(dayOf(o.s.at)) + '</td><td><b>' + esc(r.what) + '</b><div class="s m">' + reqNo(r) + ' · ' + esc(secName(r.section)) + subAsk(r) + '</div></td><td>' + did(o.s, r) + (/not recommended/.test(o.s.detail || '') ? '<div class="s cyp-text-danger">not recommended</div>' : '') + '</td><td class="num">' + kw(recOf(r)) + '</td>' + (isWide() ? td3(r) : '<td>' + esc(statusText(r)) + '</td>') + '<td class="cyp-table__go">' + goIcon() + '</td></tr>'; }).join('') + '</tbody></table></div>' +
     (L.length > 20 ? '<button type="button" class="cyp-btn btn" id="rv-done-all" data-a="rvDoneAll">' + (all ? 'Show the last 20' : 'Show all ' + L.length) + '</button>' : '');
 }
 /* the week of who reviews: what still waits, and what was done since Monday, as one bar */
 function revWeek(list) {
   var wk = finWeekKey(today()), me = S.me.name, got = { rev: {}, back: {}, later: {} };
-  V().requests.forEach(function (r) { (r.trail || []).forEach(function (s) { if (String(s.at).slice(0, 10) < wk || (s.by !== me && !finSameName(V().users, s.by, S.me))) return; var k = s.what === 'Reviewed' || s.what === 'Reviewed by the education office' ? 'rev' : s.what === 'Sent back by the reviewer' ? 'back' : s.what === 'Postponed by the reviewer' ? 'later' : ''; if (k) got[k][r.id] = 1; }); });
+  V().requests.forEach(function (r) { (r.trail || []).forEach(function (s) { if (String(s.at).slice(0, 10) < wk || (s.by !== me && !finSameName(V().users, s.by, S.me))) return; var k = s.what === 'Reviewed' || s.what === 'Reviewed by the education office' ? 'rev' : s.what === 'Sent back by the reviewer' || s.what === 'Sent back to a different person' ? 'back' : s.what === 'Postponed by the reviewer' ? 'later' : ''; if (k) got[k][r.id] = 1; }); });
   var n = [list.length, Object.keys(got.rev).length, Object.keys(got.back).length, Object.keys(got.later).length], all = n[0] + n[1] + n[2] + n[3];
   var seg = function (v, cl) { return v ? '<span class="' + cl + '" style="width:' + (v * 100 / all).toFixed(1) + '%"></span>' : ''; };
   var key = function (cl, label, v) { return '<div><i class="' + cl + '"></i><span>' + label + '</span><b class="num">' + v + '</b></div>'; };
@@ -2416,6 +2417,10 @@ function scrCheck(r) {
 }
 /* who checks the money after the education review, when nobody is chosen */
 function nextNames(r) { var k = finKind(r), l = finTicks(V().settings, V().users, r.by, r.section, r.forAct, 'F', k); if (!l.length && k) l = finComOnly(V().users, r.by); return l.map(function (x) { return x.name; }).join(' or '); }
+function turnBtns(r) {
+  var tn = finCanTurn(S.me, r), er = finCanErase(S.me, r); if (!tn && !er) return '';
+  return '<div class="btns" id="tn-btns">' + (tn ? '<button type="button" class="cyp-btn btn" id="tn-open" data-a="turnOpen" data-id="' + esc(r.id) + '">Send back to a different person</button></div><div class="btns"><button type="button" class="cyp-btn btn" id="tn-cancel" data-a="turnNo" data-id="' + esc(r.id) + '">Cancel this request</button>' : '') + (er ? '<button type="button" class="cyp-btn btn" id="tn-del" data-a="turnDel" data-id="' + esc(r.id) + '">Delete this request</button>' : '') + '</div>';
+}
 function revWhere(r) {
   var U = V().users, me = S.me;
   return {
@@ -2503,7 +2508,7 @@ function scrReview() {
   if (r.stage === 'E') h += rw.next.length ? field('Who checks the money', 'rv-nextrev', '<select class="cyp-input in" id="rv-nextrev" data-f="rnext">' + options([['', nextNames(r) || 'Any finance reviewer']].concat(rw.next.map(function (x) { return [x.id, x.name]; })), f.rnext || '') + '</select>') : '';
   var mainB = r.stage === 'E' ? '<button type="button" class="cyp-btn cyp-btn--primary cyp-btn--block btn big pri" data-a="revSend">Forward to the finance review</button>' : rw.dir ? '<button type="button" class="cyp-btn cyp-btn--primary cyp-btn--block btn big pri" data-a="revSend">Forward to the Director</button>' : '<div class="s m" id="rv-nodir">A finance reviewer sends it to the Director. Choose who.</div>';
   return h + mainB + (rw.dir || r.stage === 'E' ? passH : '') + (!rw.dir && r.stage !== 'E' ? passH : '') +
-    '<div class="btns"><button type="button" class="cyp-btn btn" data-a="revBack">Return to ' + esc(byOf(r)) + '</button><button type="button" class="cyp-btn btn" data-a="revDraft">Save draft</button></div>' +
+    '<div class="btns"><button type="button" class="cyp-btn btn" data-a="revBack">Return to ' + esc(byOf(r)) + '</button>' + '<button type="button" class="cyp-btn btn" data-a="revDraft">Save draft</button></div>' + turnBtns(r) +
     '<div class="s m">Return: ' + esc(byOf(r)) + ' changes it and sends it again. The Director decides: postponing is his.</div></section></div></div></main>';
 }
 /* ---------- Overview ---------- */
@@ -4343,7 +4348,7 @@ function scrComments() {
   return h + '</main>';
 }
 
-var BACK_STEPS = ['Sent back by the reviewer', 'To revise', 'Sent back to the reviewer', 'Not approved', 'Next week', 'Decision undone'];
+var BACK_STEPS = ['Cancelled by the reviewer', 'Sent back to a different person', 'Sent back by the reviewer', 'To revise', 'Sent back to the reviewer', 'Not approved', 'Next week', 'Decision undone'];
 function histHtml(hr) {
   var h = '';
   if ((hr.versions || []).length) h += '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="hi-ver"><caption>Earlier versions sent by who asked</caption><thead><tr><th scope="col">Sent</th><th scope="col">Request</th><th scope="col" class="num">Amount</th></tr></thead><tbody>' + hr.versions.map(function (v2) { return '<tr><td>' + day(dayOf(v2.at)) + '</td><td>' + esc(v2.what) + (v2.items ? '<div class="s m">' + v2.items.map(function (it) { return esc(it.what) + ' ' + kw(it.qty) + ' at ' + kw(it.price); }).join(' · ') + '</div>' : '') + '</td><td class="num">' + kw(v2.amount) + '</td></tr>'; }).join('') + '</tbody></table></div>';
@@ -4387,7 +4392,7 @@ function modal() {
     if (r.parts && r.parts.length > 1) hist += '<div class="s num">Needed in ' + r.parts.length + ' parts: ' + r.parts.map(function (p) { return day(p.date) + ' ' + money(p.amount); }).join(' · ') + '</div>';
     if (r.closed) hist += '<div class="s num">Closed. Not paid: ' + money(restOf(r)) + '</div>';
     if (r.spent != null) hist += '<div class="s num" id="md-spent">Spent ' + money(r.spent) + (r.amount - r.spent > 0 ? ' · not spent ' + money(r2(r.amount - r.spent)) : '') + '</div>';
-    if (r.dropped) hist += '<div class="s b" id="md-dropped">Approved, then cancelled by ' + esc(r.dropped.by) + ', ' + day(finToday(r.dropped.at)) + ': ' + esc(r.dropped.note) + '</div>';
+    if (r.dropped) hist += '<div class="s b" id="md-dropped">' + (r.dropped.rev ? 'Cancelled' : 'Approved, then cancelled') + ' by ' + esc(r.dropped.by) + ', ' + day(finToday(r.dropped.at)) + ': ' + esc(r.dropped.note) + '</div>';
     if (hist) h += '<div class="cyp-card card" id="md-facts">' + hist + '</div>';
     /* requests from before the steps were kept: what is known of them */
     var oh = '';
@@ -4418,6 +4423,7 @@ function modal() {
     if (r.status === 'Review' && finCanRev(S.me, r)) h += '<button type="button" class="cyp-btn btn" data-a="revOpen" data-id="' + esc(r.id) + '">Review</button>';
     if (finCanTake(S.me, r)) h += '<button type="button" class="cyp-btn btn" id="md-takerev" data-a="revTake" data-id="' + esc(r.id) + '">' + di('users') + 'Review it instead of ' + esc(whoText(whereOf(r))) + '</button>';
     if ((r.status === 'Review' || r.status === 'Waiting' || r.status === 'Next week' || r.status === 'To revise') && own && !r.draft && S.me.role !== 'accountant') h += '<button type="button" class="cyp-btn btn" data-a="cancelReq" data-id="' + esc(r.id) + '">Cancel this request</button>';
+    h += turnBtns(r);
     if (finCanDrop(S.me, r)) h += finVParts(V(), r.id).length ? '<div class="s m" id="md-drop-v">It is on ' + esc(finVParts(V(), r.id).map(function (y) { return vName(y.v).toLowerCase(); }).join(', ')) + '. To cancel the request, cancel the voucher first.</div>' : '<button type="button" class="cyp-btn btn" id="md-drop" data-a="dropOpen" data-id="' + esc(r.id) + '">Cancel this request</button>';
     h += '<div class="btns">' + '<button type="button" class="cyp-btn btn" id="md-print" data-a="printReq" data-id="' + esc(r.id) + '">' + di('printer') + 'Print</button>' + '</div>';
     h += err + close;
@@ -4438,7 +4444,7 @@ function modal() {
       (sr.revJust ? kvT('Note for the Director', esc(sr.revJust)) : '') + (sr.revNote ? kvT('Comments', esc(sr.revNote)) : '') +
       (lat ? kvT('Postponed to', day(lat) + (sr.revLaterNote ? ': ' + esc(sr.revLaterNote) : '')) : '') + (sr.note && sr.status !== 'Waiting' ? kvT('Note', esc(sr.note)) : '') + '</tbody></table>';
     if (isRows(sr)) h += rowsHtml(sr);
-    h += err + '<div class="btns">' + (lat ? '<button type="button" class="cyp-btn cyp-btn--primary btn pri" id="sv-now" data-a="rvNow">Review now</button>' : '') + (canBack ? '<button type="button" class="cyp-btn btn" id="sv-back" data-a="rvReopen">Take back to review</button>' : '') + '<button type="button" class="cyp-btn btn" data-a="rvHist" data-id="' + esc(sr.id) + '">History</button><button type="button" class="cyp-btn btn" data-a="openReq" data-id="' + esc(sr.id) + '">Open the whole request</button></div>' + close;
+    h += err + turnBtns(sr) + '<div class="btns">' + (lat ? '<button type="button" class="cyp-btn cyp-btn--primary btn pri" id="sv-now" data-a="rvNow">Review now</button>' : '') + (canBack ? '<button type="button" class="cyp-btn btn" id="sv-back" data-a="rvReopen">Take back to review</button>' : '') + '<button type="button" class="cyp-btn btn" data-a="rvHist" data-id="' + esc(sr.id) + '">History</button><button type="button" class="cyp-btn btn" data-a="openReq" data-id="' + esc(sr.id) + '">Open the whole request</button></div>' + close;
   }
   if (x.type === 'later') {
     h += '<h1>Postpone</h1>' + mField('Review again on', 'lt-date', 'date', 'date', 'min="' + finAddDays(today(), 1) + '"') + mField('Why', 'lt-note', 'note', 'text', 'maxlength="200"') + err +
@@ -4583,6 +4589,25 @@ function modal() {
     var xv = finFind(V().vouchers || [], x.id); if (!xv) { S.ui.modal = null; return ''; } var xl = vReqs(xv);
     h += '<h1>Cancel ' + esc(vName(xv).toLowerCase()) + '?</h1>' + (xl.length ? '<div>' + (xl.length > 1 ? 'These requests go' : 'This request goes') + ' back to To voucher:</div><ul class="fin-vits" id="vd-list">' + xl.map(function (q) { return '<li><span>' + reqNo(q) + ' ' + esc(q.what) + '</span><span class="num">' + money(xv.lines.filter(function (l) { return l.id === q.id; })[0].amount) + '</span></li>'; }).join('') + '</ul><div class="s m">' + (xl.length > 1 ? 'They stay' : 'It stays') + ' approved.</div>' : '<div>No request is on it.</div>') +
       (xv.status === 'draft' ? '' : mField('Why it is cancelled', 'md-note', 'note', 'text')) + err + '<div class="btns"><button type="button" class="cyp-btn cyp-btn--no btn" id="vd-ok" data-a="vDropSave">Cancel the voucher</button><button type="button" class="cyp-btn btn" data-a="closeModal">Keep it</button></div>';
+  }
+  if (x.type === 'turn') {
+    var tq = finFind(V().requests, x.id); if (!tq) { S.ui.modal = null; return ''; }
+    h += '<h1>Send back to a different person</h1><div class="b">' + reqNo(tq) + ' ' + esc(tq.what) + '</div><div class="s">Sent with the name of ' + esc(byOf(tq)) + '.</div>' +
+      mSelect('Who must have it?', 'tn-who', 'who', [['', 'Choose the person']].concat(finTurnTo(V().users, S.me, tq).map(function (y) { return [y.id, y.name + (y.title ? ', ' + y.title : '')]; }))) +
+      mField('What must this person do?', 'md-note', 'note', 'text', 'maxlength="200" placeholder="Example: this is your request, check it and send it again"') +
+      '<div class="s m">The request takes the name of this person, who finds it in My requests, can change it and sends it again.</div>' + err +
+      '<div class="btns"><button type="button" class="cyp-btn cyp-btn--primary btn pri" id="tn-ok" data-a="turnSave">Send back</button>' + close + '</div>';
+  }
+  if (x.type === 'turnno') {
+    var nq = finFind(V().requests, x.id); if (!nq) { S.ui.modal = null; return ''; }
+    h += '<h1>Cancel this request</h1><div class="b">' + reqNo(nq) + ' ' + esc(nq.what) + '</div><div class="big num">' + money(nq.amount) + '</div>' + mField('Why it is cancelled', 'md-note', 'note', 'text', 'maxlength="200" placeholder="Example: sent by mistake"') +
+      '<div class="s m">' + esc(byOf(nq)) + ' sees it with your reason. A cancelled request cannot be opened again.</div>' + err + '<div class="btns"><button type="button" class="cyp-btn cyp-btn--no btn" id="tn-no" data-a="turnNoSave">Cancel the request</button><button type="button" class="cyp-btn btn" data-a="closeModal">Keep it</button></div>';
+  }
+  if (x.type === 'turndel') {
+    var eq = finFind(V().requests, x.id); if (!eq) { S.ui.modal = null; return ''; }
+    h += '<h1>Delete this request</h1><div class="b">' + reqNo(eq) + ' ' + esc(eq.what) + '</div><div class="big num">' + money(eq.amount) + '</div><div class="s">Asked by ' + esc(byOf(eq)) + '.</div>' +
+      '<div class="s m">It disappears from the app for everybody and cannot be brought back. ' + esc(byOf(eq)) + ' gets no message.' + (finCanTurn(S.me, eq) ? ' To give a reason, use Cancel this request.' : '') + '</div>' + err +
+      '<div class="btns"><button type="button" class="cyp-btn cyp-btn--no btn" id="tn-delok" data-a="turnDelSave">Delete the request</button><button type="button" class="cyp-btn btn" data-a="closeModal">Keep it</button></div>';
   }
   if (x.type === 'drop') {
     var dq = finFind(V().requests, x.id); if (!dq) { S.ui.modal = null; return ''; }
@@ -6751,6 +6776,23 @@ var H = {
   openReq: function (el) { var r = finFind(V().requests, el.dataset.id); openModal({ type: 'req', id: el.dataset.id }, r && r.status === 'Paid' && !r.receipt ? { spent: String(r.amount) } : {}); },
   closeModal: function () { var back = S.ui.modal && S.ui.modal.back; S.ui.modal = back ? back.modal : null; S.ui.m = back ? back.m : {}; S.ui.merr = ''; render(); },
   modalBg: function (el, ev) { if (ev.target === el) H.closeModal(); },
+  turnOpen: function (el) { openModal({ type: 'turn', id: el.dataset.id }, {}); },
+  turnNo: function (el) { openModal({ type: 'turnno', id: el.dataset.id }, {}); },
+  turnDel: function (el) { openModal({ type: 'turndel', id: el.dataset.id }, {}); },
+  turnDelSave: function () {
+    var id = S.ui.modal.id, q = finFind(V().requests, id), r = act('rev_delete', { id: id }); if (!r.ok) { S.ui.merr = errText(r.error); return render(); }
+    S.ui.modal = null; if (S.ui.form.rid === id) S.ui.form = {}; S.thanks = reqNo(q) + ' is deleted.'; S.thanksUndo = ''; render();
+  },
+  turnSave: function () {
+    var m = S.ui.m, id = S.ui.modal.id, q = finFind(V().requests, id); if (!m.who) { S.ui.merr = ERR.who; return render(); }
+    if (!String(m.note || '').trim()) { S.ui.merr = 'Write what this person must do.'; return render(); }
+    var r = act('rev_turn', { id: id, who: m.who, note: String(m.note || '').trim() }); if (!r.ok) { S.ui.merr = errText(r.error); return render(); }
+    S.ui.modal = null; if (S.ui.form.rid === id) S.ui.form = {}; S.thanks = reqNo(q) + ' is now with ' + finFind(V().requests, id).byName + '.'; S.thanksUndo = ''; render();
+  },
+  turnNoSave: function () {
+    var id = S.ui.modal.id, q = finFind(V().requests, id), r = act('rev_cancel', { id: id, note: String(S.ui.m.note || '').trim() }); if (!r.ok) { S.ui.merr = errText(r.error); return render(); }
+    S.ui.modal = null; if (S.ui.form.rid === id) S.ui.form = {}; S.thanks = reqNo(q) + ' is cancelled. ' + byOf(q) + ' sees it when the app opens.'; S.thanksUndo = ''; render();
+  },
   dropOpen: function (el) { openModal({ type: 'drop', id: el.dataset.id }, {}); },
   dropSave: function () {
     var q = finFind(V().requests, S.ui.modal.id), r = act('req_drop', { id: S.ui.modal.id, note: String(S.ui.m.note || '').trim() }); if (!r.ok) { S.ui.merr = errText(r.error); return render(); }

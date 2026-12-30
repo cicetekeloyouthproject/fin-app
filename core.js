@@ -613,7 +613,7 @@ function finDeptTotal(list) { var t2 = 0, n = 0; (list || []).forEach(function (
 /* who ticks the receipt as given: Elisabeth, who collects them (Mauro, 9/12) */
 function finRcpt(u) { return u.role === 'vouchers' || !!u.admin; }
 /* a draft is seen by who writes it (and by the administrator), until it is sent (beta 1.47) */
-function finSeesRequest(u, r) { if (r.draft) return r.by === u.id || r.behalfId === u.id || !!u.admin; return finSeesAll(u) || finHasSection(u, r.section) || r.by === u.id || r.behalfId === u.id || finReviews(u, r.section); }
+function finSeesRequest(u, r) { if (r.draft) return r.by === u.id || r.behalfId === u.id || !!u.admin; return finSeesAll(u) || finHasSection(u, r.section) || r.by === u.id || r.behalfId === u.id || (r.was || []).indexOf(u.id) >= 0 || finReviews(u, r.section); }
 /* steps whose detail is the reviewers' or the Director's note between them: who asked does not get it */
 var FIN_PRIVATE_STEPS = ['Reviewed', 'Reviewed by the education office', 'Taken back by the reviewer', 'Sent back to the reviewer', 'Review draft'];
 function finPrivate(u, r) { return !(finSeesAll(u) || finReviews(u, r.section) || finAtStep(u, r)); }
@@ -641,7 +641,7 @@ function finWhere(users, r, today) {
   if (r.status === 'Review') {
     w.place = r.revLater && r.revLater > today ? 'later' : 'review'; w.who = revs(); w.until = w.place === 'later' ? r.revLater : ''; w.note = w.place === 'later' ? (r.revLaterNote || '') : ''; w.check = r.stage === 'S' && !!r.rev1;
     w.since = last(['New request, to review', 'New request', 'Sent again after revision', 'Sent back to the reviewer', 'Taken back by the reviewer', 'Decision undone', 'Reviewed by the education office', 'Sent back to the education review']);
-  } else if (r.status === 'To revise') { w.place = 'back'; w.since = last(['Sent back by the reviewer', 'To revise'], r.decidedAt); }
+  } else if (r.status === 'To revise') { w.place = 'back'; w.since = last(['Sent back by the reviewer', 'Sent back to a different person', 'To revise'], r.decidedAt); }
   else if (r.status === 'Waiting' || r.status === 'Next week') { w.place = r.status === 'Next week' ? 'next' : 'director'; w.since = last(['Reviewed', 'New request', 'Next week', 'Decision undone'], r.revAt || r.received); }
   else { w.place = 'done'; w.since = String(r.decidedAt || r.received || r.created || today).slice(0, 10); }
   w.days = Math.max(0, finDayNum(today) - finDayNum(w.since));
@@ -1000,7 +1000,18 @@ function finMonthlySecs(s) { return s.monthly || ['SCH', 'FAM']; }
 /* beta 1.66 (Mauro, 30/12): a request approved by mistake, like a double, is cancelled by the finance reviewer who follows it, with the reason.
    Not when money was given, nor while it is on a voucher. The Directors and who asked are told until each of them has seen it */
 function finCanDrop(u, r) { return !!u && !!r && r.status === 'Approved' && !(finPaid(r) > 0) && finPays(u) && (!!u.admin || r.by === u.id || r.revBy === u.name || finReviews(u, r.section)); }
-function finDropTold(u, r) { return !!u && !!r.dropped && r.dropped.byId !== u.id && (r.dropped.seen || []).indexOf(u.id) < 0 && (u.role === 'director' || r.by === u.id || r.behalfId === u.id); }
+function finDropTold(u, r) { return !!u && !!r.dropped && r.dropped.byId !== u.id && (r.dropped.seen || []).indexOf(u.id) < 0 && ((u.role === 'director' && !r.dropped.rev) || r.by === u.id || r.behalfId === u.id); }
+/* beta 1.67 (Mauro, 30/12): a request sent with the name of another person. The education reviewers (Clement, Vadya) send it back to the right
+   person, or cancel it, while it is in their review or after they sent it back. Never their own request */
+function finCanTurn(u, r) { return finIsRev(u) && finIsEduRev(u) && !!r && !r.draft && !!r.items && r.stage === 'E' && r.by !== u.id && ((r.status === 'Review' && finCanRev(u, r)) || (r.status === 'To revise' && r.noteBy === 'review')); }
+/* ... or delete it (Mauro, 30/12 19:32): in the same cases, and when it is cancelled already in their part. It leaves every page of every person;
+   the row stays in the database as cancelled, with "erased" (who, when), and in the log */
+function finCanErase(u, r) { return finCanTurn(u, r) || (finIsRev(u) && finIsEduRev(u) && !!r && !r.draft && !r.erased && !!r.items && r.stage === 'E' && r.by !== u.id && r.status === 'Cancelled'); }
+/* who can get it: everybody who makes requests, first who asks for that department */
+function finTurnTo(users, u, r) {
+  var l = (users || []).filter(function (x) { return x.active !== false && !x.deleted && x.role !== 'director' && x.id !== u.id && x.id !== r.by; }), k = function (x) { return finHasSection(x, r.section) ? 0 : 1; };
+  return l.sort(function (a, b) { return k(a) - k(b) || String(a.name).localeCompare(String(b.name)); });
+}
 function finPlanned(x) { return ['yes', 'no', 'unsure'].indexOf(String(x)) >= 0 ? String(x) : ''; }
 function finText(x, max) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, max || 200); }
 
@@ -1877,6 +1888,31 @@ function finApply(db, u, op, nowIso, store, info) {
     if (r.deadline) { x = finFind(db.deadlines, r.deadline); if (x && x.asked === r.id) { x.asked = ''; bump(x); } }
     return { ok: true };
   }
+  if (t === 'rev_turn') {
+    if (!finCanTurn(u, r)) return fail(finIsEduRev(u) && r.by !== u.id ? 'status' : 'role');
+    var tu = finFind(db.users, String(d.who || '')); if (!tu || !finTurnTo(db.users, u, r).some(function (y) { return y.id === tu.id; })) return fail('who');
+    var tn = finText(d.note, 200); if (!tn) return fail('note');
+    var tf = r.byName; r.was = (r.was || []).filter(function (y) { return y !== tu.id && y !== r.by; }).concat([r.by]); r.turned = { from: tf, by: u.name, at: nowIso };
+    r.by = tu.id; r.byName = tu.name; r.byRole = tu.role; delete r.behalf; delete r.behalfId;
+    r.status = 'To revise'; r.note = tn; r.noteBy = 'review'; r.decidedBy = u.name; r.decidedAt = nowIso; delete r.revLater;
+    touched(r, 'Sent back to a different person', tf + ' to ' + tu.name + ': ' + tn);
+    return { ok: true };
+  }
+  if (t === 'rev_cancel') {
+    if (!finCanTurn(u, r)) return fail(finIsEduRev(u) && r.by !== u.id ? 'status' : 'role');
+    var vn = finText(d.note, 200); if (!vn) return fail('reason2');
+    r.status = 'Cancelled'; r.dropped = { byId: u.id, by: u.name, at: nowIso, note: vn, amount: r.amount, seen: [], rev: true }; delete r.revLater;
+    touched(r, 'Cancelled by the reviewer', vn);
+    if (r.deadline) { x = finFind(db.deadlines, r.deadline); if (x && x.asked === r.id) { x.asked = ''; bump(x); } }
+    return { ok: true };
+  }
+  if (t === 'rev_delete') {
+    if (!finCanErase(u, r)) return fail(finIsEduRev(u) && r.by !== u.id ? 'status' : 'role');
+    var ew = r.status; r.status = 'Cancelled'; r.erased = { byId: u.id, by: u.name, at: nowIso, was: ew }; delete r.revLater;
+    touched(r, 'Deleted by the reviewer', '');
+    if (r.deadline) { x = finFind(db.deadlines, r.deadline); if (x && x.asked === r.id) { x.asked = ''; bump(x); } }
+    return { ok: true };
+  }
   if (t === 'drop_seen') {
     if (!finDropTold(u, r)) return fail('status');
     r.dropped.seen = (r.dropped.seen || []).concat([u.id]); bump(r);
@@ -2646,4 +2682,4 @@ function finHandle(req, store) {
   return out;
 }
 
-if (typeof module !== 'undefined') module.exports = { finProves: finProves, finBudAsks: finBudAsks, finQuotes: finQuotes, finDayRate: finDayRate, finSalAcct: finSalAcct, finReqAcct: finReqAcct, finTicks: finTicks, finTickPlan: finTickPlan, finTickSeed: finTickSeed, finNamed: finNamed, finTickOk: finTickOk, finMonthWrites: finMonthWrites, finAsks: finAsks, finProofIn: finProofIn, finCodeMove: finCodeMove, finCodeStr: finCodeStr, finSetPay: finSetPay, finIsRev: finIsRev, finIsFin: finIsFin, finIsEduRev: finIsEduRev, finRevChoices: finRevChoices, finTakes: finTakes, finTakesReq: finTakesReq, finRevStage: finRevStage, finCanDecide: finCanDecide, finReqShare: finReqShare, finAcctSet: finAcctSet, finHasAccts: finHasAccts, finReqAccts: finReqAccts, finAcctLeft: finAcctLeft, finAcctName: finAcctName, finPayShare: finPayShare, finOwedOn: finOwedOn, finAcctSee: finAcctSee, finAddLine: finAddLine, finAcctsLoad: finAcctsLoad, FIN_ACCTS: FIN_ACCTS, finStmt: finStmt, finYear: finYear, finBudgetOk: finBudgetOk, FIN_COM_CODES: FIN_COM_CODES, FIN_FIX_DAY: FIN_FIX_DAY, finFixDay: finFixDay, FIN_FIXED: FIN_FIXED, finFixDue: finFixDue, finFixPaid: finFixPaid, finFixLeft: finFixLeft, finAside: finAside, finSalReqs: finSalReqs, finAnyTick: finAnyTick, finBankGo: finBankGo, finTransfers: finTransfers, finByTransfer: finByTransfer, finPlainName: finPlainName, finMails: finMails, finIsKeeper: finIsKeeper, finKeeper: finKeeper, finSameName: finSameName, finVKeeper: finVKeeper, finRcptOf: finRcptOf, finCloses: finCloses, finNeedsRcpt: finNeedsRcpt, finLineLack: finLineLack, finVCash: finVCash, FIN_ANSWERED: FIN_ANSWERED, finVParts: finVParts, finVItems: finVItems, finAcctKey: finAcctKey, FIN_ACCT_CATS: FIN_ACCT_CATS, finFull: finFull, finVRest: finVRest, finVLast: finVLast, finGivenOn: finGivenOn, finPays: finPays, finAvail: finAvail, finMissing: finMissing, finRcpt: finRcpt, FIN_ACCTS: FIN_ACCTS, finAcct: finAcct, finIsAcct: finIsAcct, finOldDept: finOldDept, finAssigned: finAssigned, FIN_NATURES: FIN_NATURES, finWhere: finWhere, finForUser: finForUser, finPrivate: finPrivate, FIN_PRIVATE_STEPS: FIN_PRIVATE_STEPS, FIN_LATE_DAYS: FIN_LATE_DAYS, finRoute: finRoute, finStraight: finStraight, finKind: finKind, finKindText: finKindText, finComDept: finComDept, finComOnly: finComOnly, finCanTake: finCanTake, finTickTo: finTickTo, FIN_EDU: FIN_EDU, finEdu: finEdu, finFinal: finFinal, finCanRev: finCanRev, finRecItems: finRecItems, finPubSettings: finPubSettings, finPlanned: finPlanned, finPart: finPart, finRevParts: finRevParts, finReviews: finReviews, finPaid: finPaid, finHandle: finHandle, finApply: finApply, finNewDb: finNewDb, finWorkDays: finWorkDays, finAskBy: finAskBy, finWeekKey: finWeekKey, finToday: finToday, finAddDays: finAddDays, finAddMonth: finAddMonth };
+if (typeof module !== 'undefined') module.exports = { finProves: finProves, finCanTurn: finCanTurn, finCanErase: finCanErase, finTurnTo: finTurnTo, finBudAsks: finBudAsks, finQuotes: finQuotes, finDayRate: finDayRate, finSalAcct: finSalAcct, finReqAcct: finReqAcct, finTicks: finTicks, finTickPlan: finTickPlan, finTickSeed: finTickSeed, finNamed: finNamed, finTickOk: finTickOk, finMonthWrites: finMonthWrites, finAsks: finAsks, finProofIn: finProofIn, finCodeMove: finCodeMove, finCodeStr: finCodeStr, finSetPay: finSetPay, finIsRev: finIsRev, finIsFin: finIsFin, finIsEduRev: finIsEduRev, finRevChoices: finRevChoices, finTakes: finTakes, finTakesReq: finTakesReq, finRevStage: finRevStage, finCanDecide: finCanDecide, finReqShare: finReqShare, finAcctSet: finAcctSet, finHasAccts: finHasAccts, finReqAccts: finReqAccts, finAcctLeft: finAcctLeft, finAcctName: finAcctName, finPayShare: finPayShare, finOwedOn: finOwedOn, finAcctSee: finAcctSee, finAddLine: finAddLine, finAcctsLoad: finAcctsLoad, FIN_ACCTS: FIN_ACCTS, finStmt: finStmt, finYear: finYear, finBudgetOk: finBudgetOk, FIN_COM_CODES: FIN_COM_CODES, FIN_FIX_DAY: FIN_FIX_DAY, finFixDay: finFixDay, FIN_FIXED: FIN_FIXED, finFixDue: finFixDue, finFixPaid: finFixPaid, finFixLeft: finFixLeft, finAside: finAside, finSalReqs: finSalReqs, finAnyTick: finAnyTick, finBankGo: finBankGo, finTransfers: finTransfers, finByTransfer: finByTransfer, finPlainName: finPlainName, finMails: finMails, finIsKeeper: finIsKeeper, finKeeper: finKeeper, finSameName: finSameName, finVKeeper: finVKeeper, finRcptOf: finRcptOf, finCloses: finCloses, finNeedsRcpt: finNeedsRcpt, finLineLack: finLineLack, finVCash: finVCash, FIN_ANSWERED: FIN_ANSWERED, finVParts: finVParts, finVItems: finVItems, finAcctKey: finAcctKey, FIN_ACCT_CATS: FIN_ACCT_CATS, finFull: finFull, finVRest: finVRest, finVLast: finVLast, finGivenOn: finGivenOn, finPays: finPays, finAvail: finAvail, finMissing: finMissing, finRcpt: finRcpt, FIN_ACCTS: FIN_ACCTS, finAcct: finAcct, finIsAcct: finIsAcct, finOldDept: finOldDept, finAssigned: finAssigned, FIN_NATURES: FIN_NATURES, finWhere: finWhere, finForUser: finForUser, finPrivate: finPrivate, FIN_PRIVATE_STEPS: FIN_PRIVATE_STEPS, FIN_LATE_DAYS: FIN_LATE_DAYS, finRoute: finRoute, finStraight: finStraight, finKind: finKind, finKindText: finKindText, finComDept: finComDept, finComOnly: finComOnly, finCanTake: finCanTake, finTickTo: finTickTo, FIN_EDU: FIN_EDU, finEdu: finEdu, finFinal: finFinal, finCanRev: finCanRev, finRecItems: finRecItems, finPubSettings: finPubSettings, finPlanned: finPlanned, finPart: finPart, finRevParts: finRevParts, finReviews: finReviews, finPaid: finPaid, finHandle: finHandle, finApply: finApply, finNewDb: finNewDb, finWorkDays: finWorkDays, finAskBy: finAskBy, finWeekKey: finWeekKey, finToday: finToday, finAddDays: finAddDays, finAddMonth: finAddMonth };
