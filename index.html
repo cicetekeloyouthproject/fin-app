@@ -239,7 +239,7 @@ body .cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 <script src="core.js"></script>
 <script>
 'use strict';
-var FIN_VERSION = 'beta 1.63';
+var FIN_VERSION = 'beta 1.64';
 
 /* ================= small tools ================= */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -587,7 +587,7 @@ function V() {
   db.me = me; S._v = db; return db;
 }
 function fresh() { S._v = null; }
-var ERR = { decided: 'The other Director already decided this request, so your decision was not saved.', voucher: 'This payment is on a voucher. Cancel the voucher first, then undo the payment.', bud_same: 'Choose two different lines.', bud_part: 'Money cannot move between the social and the commercial part.', bud_done: 'This change was already decided or taken back.', bud_moved: 'A budget change was approved after the starting budget was saved, so it stays as it is.', newline: 'This department has too many added lines. Choose one of them.', dept_used: 'This department has a request, a bank balance or a budget, so it stays.', dept_name: 'There is already a department with this name.', dept_code: 'This department cannot be added with this name. Change the name a little.', item: 'One of the items is already on another voucher.', given: 'Money is already written on this voucher. Take that payment back first.', many: 'A voucher takes 30 requests at most.', proof: 'The proof of a transfer is missing.', stored: 'This voucher is already stored.', receipt_in: 'The receipt is already in, so it cannot change.', proof_in: 'The proof of the transfer is already in, so it cannot change.', rate: 'Write the exchange rate: Kwacha for 1 unit of the currency.', busy: 'The database is moving to its new place, so what you wrote stays on this phone and is sent in a few minutes.', budget: 'The budget is not complete, because a section or a line is missing something.', year: 'This is not the open year.', nobudget: 'Upload the budget of next year first.', money: 'There is not enough money in the account for this request. Take back an approved request that is not paid yet, or write the new balance in From the bank.', act: 'Choose the activity of each expense not in the budget.', receipts: 'Receipts of earlier months are missing for this section, so bring them first.', withdrawn: 'The money of this voucher is already out of the bank.', bank: 'Choose the bank account of the voucher.', just: 'Write the justification.', rec: 'The recommended amount is more than the amount asked.', section: 'You cannot do this for that section.', what: 'Write what you need.', amount: 'Write the amount.', line: 'Choose the budget line.', prio: 'Choose the priority.', date: 'Choose the date.',
+var ERR = { accts: 'Choose two different accounts, and an amount for each one.', acct_v: 'This request is on a payment voucher. Take it off the voucher first, then change the account.', decided: 'The other Director already decided this request, so your decision was not saved.', voucher: 'This payment is on a voucher. Cancel the voucher first, then undo the payment.', bud_same: 'Choose two different lines.', bud_part: 'Money cannot move between the social and the commercial part.', bud_done: 'This change was already decided or taken back.', bud_moved: 'A budget change was approved after the starting budget was saved, so it stays as it is.', newline: 'This department has too many added lines. Choose one of them.', dept_used: 'This department has a request, a bank balance or a budget, so it stays.', dept_name: 'There is already a department with this name.', dept_code: 'This department cannot be added with this name. Change the name a little.', item: 'One of the items is already on another voucher.', given: 'Money is already written on this voucher. Take that payment back first.', many: 'A voucher takes 30 requests at most.', proof: 'The proof of a transfer is missing.', stored: 'This voucher is already stored.', receipt_in: 'The receipt is already in, so it cannot change.', proof_in: 'The proof of the transfer is already in, so it cannot change.', rate: 'Write the exchange rate: Kwacha for 1 unit of the currency.', busy: 'The database is moving to its new place, so what you wrote stays on this phone and is sent in a few minutes.', budget: 'The budget is not complete, because a section or a line is missing something.', year: 'This is not the open year.', nobudget: 'Upload the budget of next year first.', money: 'There is not enough money in the account for this request. Take back an approved request that is not paid yet, or write the new balance in From the bank.', act: 'Choose the activity of each expense not in the budget.', receipts: 'Receipts of earlier months are missing for this section, so bring them first.', withdrawn: 'The money of this voucher is already out of the bank.', bank: 'Choose the bank account of the voucher.', just: 'Write the justification.', rec: 'The recommended amount is more than the amount asked.', section: 'You cannot do this for that section.', what: 'Write what you need.', amount: 'Write the amount.', line: 'Choose the budget line.', prio: 'Choose the priority.', date: 'Choose the date.',
   reason: 'Say why it is an Emergency.', role: 'Your role cannot do this.', status: 'This request has changed in the meantime, so look at it again.', fields: 'Something is missing.', id: 'Not found.',
   pin: 'A PIN is needed.', email: 'One of the addresses is not complete. Put a comma between two addresses, 5 at most.', email_taken: 'Another person has one of these addresses.', email_admin: 'admin@cicetekelo.org is only for the administrators. Tick Site admin, or take this address off.', as: 'Only the person can change this, not who entered as them.', signin: 'Sign in again with Google.', not_linked: 'This Gmail is not linked to a name.', last_admin: 'At least one administrator must stay.', photo: 'The photo could not be read.', server: 'The database had a problem, so try again.', note: 'Write what should change.', over: 'This is more than what is left to pay.', food: 'Write the people, the quantity, the price and what is left in the store.', split: 'These items cannot be moved. Leave at least one item in this request.', items: 'Check the items: each one needs what you need, a quantity and a unit cost.', comment: 'Write the comment.', full: 'There are too many comments, so tell the administrator.' };
 function errText(e) { return ERR[e] || ('Not accepted (' + e + ').'); }
@@ -1669,7 +1669,7 @@ function reqDoc(r) {
   var com = finPart(r.section) === 'C';
   var h = '<div class="cyp-doc"><header class="cyp-dochead"><img src="ds/cyp-seal.png" alt="Cicetekelo Youth Project"><div><div class="cyp-dochead__org label-caps">' + (com ? 'Cicetekelo Youth Project Limited' : 'Association Pope John XXIII') + '</div><h1 class="heading-2">Standard requisition form</h1><div class="s">To: the ' + (com ? 'Country Representative' : 'Administrator') + '</div></div><dl><dt>Number</dt><dd>' + reqNo(r) + '</dd><dt>Department</dt><dd>' + esc(secName(r.section)) + '</dd><dt>Date</dt><dd>' + d3(r.created) + '</dd></dl></header>';
   h += '<dl class="cyp-kv">' + kv('From', esc(byOf(r))) + kv('Department', esc(secName(r.section))) + kv('Ending date', r.ends ? d3(r.ends) : '–') +
-    kv('Needed on', d3(r.needed)) + kv('Priority', prioText(r) + (r.emergency ? ', Emergency' : '')) + kv('Nature', natureOf(r)) + kv('Pay by', payText(r)) +
+    kv('Needed on', d3(r.needed)) + kv('Priority', prioText(r) + (r.emergency ? ', Emergency' : '')) + kv('Nature', natureOf(r)) + kv('Pay by', payText(r)) + (acShow(r) ? kv('Paid from', acText(r)) : '') +
     kv('What', esc(r.what), true) + (r.forAct ? kv('Budget line', esc(r.forAct.n)) : '') + (r.purpose ? kv('Why it is needed', esc(r.purpose), true) : '') + (r.planned ? kv('Planned', plannedText(r.planned)) : '') + (r.emergency ? kv('Reason of the Emergency', esc(r.reason) + (r.why ? ': ' + esc(r.why) : ''), true) : '') + '</dl>';
   var rows;
   if (r.items && r.month) rows = r.items.map(function (it) { return [esc(LINE[it.line] ? LINE[it.line].name : it.lineName || it.line), '', '', it.amount]; });
@@ -1880,7 +1880,8 @@ function formItems() {
   var f = S.ui.form, isF = isFoodForm(), k = curOf() && Number(f.rate) > 0 ? Number(f.rate) : 1, num = function (v) { var n = Number(v); return n > 0 ? n : 0; };
   var nm = function (l) { return l === 'none' ? 'Not in the budget' : LINE[l] ? LINE[l].name : String(l || '').indexOf('new:') === 0 ? l.slice(4) : ''; }, li = function (l, i) { return l === '__new' ? newLineId(f.section, f['k' + i]) : l || ''; }, pr = function (v) { return Math.round(num(v) * k * 100) / 100; };
   var L = [{ line: li(f.line, 0), lineName: nm(li(f.line, 0)), cause: f.cz0 || '', newTotal: f.yt0 || '', what: f.what || '', qty: isF ? num(f.fqty) : num(qty0()), price: pr(isF ? f.fprice : f.price), unit: isF ? f.funit || 'kg' : f.qunit || '', stock: isF && f.fstock !== '' ? f.fstock : null }];
-  xItems().forEach(function (x) { L.push({ line: li(x.line, x.i), lineName: nm(li(x.line, x.i)), cause: f['cz' + x.i] || '', newTotal: f['yt' + x.i] || '', what: x.what, qty: num(xQty(x)), price: pr(x.price), unit: x.unit || (xFood(x.line) ? 'kg' : ''), stock: xFood(x.line) && x.stock !== '' ? x.stock : null }); });
+  acPut(L[0], acFormRead(0));
+  xItems().forEach(function (x) { L.push(acPut({ line: li(x.line, x.i), lineName: nm(li(x.line, x.i)), cause: f['cz' + x.i] || '', newTotal: f['yt' + x.i] || '', what: x.what, qty: num(xQty(x)), price: pr(x.price), unit: x.unit || (xFood(x.line) ? 'kg' : ''), stock: xFood(x.line) && x.stock !== '' ? x.stock : null }, acFormRead(x.i))); });
   return L;
 }
 function draftSend(id) {
@@ -1964,6 +1965,7 @@ function scrNew() {
     h += '<div class="fin-qty">' + field('Quantity', 'rq-qty', input('rq-qty', 'qty', f.qty, 'number', 'min="0" inputmode="decimal" data-b="1"')) + field('Unit', 'rq-qunit', unitSel('rq-qunit', 'qunit', f.qunit)) +
       field(costLab(f.qunit), 'rq-amount', input('rq-amount', 'price', f.price, 'number', 'min="0" inputmode="decimal" data-b="1" placeholder="Example: 1800"')) + '</div><div class="s b num" id="rq-t0">' + t0Text() + '</div>';
   }
+  h += acFormCtl(0);
   if (xs.length) h += (spl ? '<button type="button" class="cyp-btn btn" data-a="splitOpen" data-id="0">Move item 1 to its own request</button>' : '') + '</div>';
   xs.forEach(function (x) {
     var i = x.i, fd = xFood(x.line);
@@ -1979,7 +1981,7 @@ function scrNew() {
       (fd ? field('Quantity', 'rq-qty' + i, q) + field('Unit', 'rq-unit' + i, '<select class="cyp-input in" id="rq-unit' + i + '" data-f="u' + i + '" data-r="1">' + options([['kg', 'kg'], ['litres', 'litre'], ['pieces', 'piece'], ['items', 'item'], ['trays', 'tray'], ['bags', 'bag']], un) + '</select>') +
           field(costLab(), 'rq-price' + i, pr) + field('Left in the store now, in ' + esc(un), 'rq-stock' + i, input('rq-stock' + i, 's' + i, f['s' + i], 'number', 'min="0" inputmode="decimal"'))
         : '<div class="fin-qty">' + field('Quantity', 'rq-qty' + i, q) + field('Unit', 'rq-unit' + i, unitSel('rq-unit' + i, 'u' + i, f['u' + i])) + field(costLab(), 'rq-price' + i, pr) + '</div>') +
-      '<div class="s b num" id="rq-t' + i + '">' + (xAmount(x) > 0 ? fmoney(xAmount(x)) : '') + '</div>' + (spl ? '<button type="button" class="cyp-btn btn" data-a="splitOpen" data-id="' + i + '">Move item ' + (i + 1) + ' to its own request</button>' : '') + '<button type="button" class="cyp-btn btn" data-a="itemDel" data-id="' + i + '">Remove item ' + (i + 1) + '</button></div>';
+      '<div class="s b num" id="rq-t' + i + '">' + (xAmount(x) > 0 ? fmoney(xAmount(x)) : '') + '</div>' + acFormCtl(i) + (spl ? '<button type="button" class="cyp-btn btn" data-a="splitOpen" data-id="' + i + '">Move item ' + (i + 1) + ' to its own request</button>' : '') + '<button type="button" class="cyp-btn btn" data-a="itemDel" data-id="' + i + '">Remove item ' + (i + 1) + '</button></div>';
   });
   if (multi && xs.length < 11) h += '<button type="button" class="cyp-btn btn" id="rq-add" data-a="itemAdd" >Add another item</button>';
   if (xs.length && xs.concat([{ line: f.line }]).some(function (x) { return xFood(x.line); })) h += peopleField();
@@ -2187,8 +2189,64 @@ function revItems(r, f) {
   }
   return out;
 }
-function revLines(r, f) { return r.items.map(function (it, i) { var l = f['rl' + i] || '', a = l === 'none' ? f['ra' + i] || '' : '', nn = String(f['rn' + i] || '').trim(); if (l === '__new') return { line: nn ? 'new:' + nn : '', lineName: nn, newl: true, newTotal: f['rt' + i] || '', act: '', actName: '', acct: f['rk' + i] || '' }; return { line: l, lineName: l === 'none' ? 'Not in the budget' : (LINE[l] ? LINE[l].name : ''), cause: l === 'none' ? f['rc' + i] || '' : '', act: a, actName: a && LINE[a] ? LINE[a].name : '', acct: f['rk' + i] || '' }; }); }
-function revAcctSel(r, i, val) { return '<select class="cyp-input in" id="rv-acct' + i + '" data-f="rk' + i + '">' + options(FIN_ACCTS.map(function (a) { return [a[0], a[1] + (a[0] === finReqAcct(r) ? (r.salary && finSalAcct() ? ' (for the salaries)' : ' (of the department)') : '')]; }), val || finReqAcct(r)) + '</select>'; }
+function revAcAmt(r, f, i) { var k = r.cur && r.stage !== 'E' && Number(f.rrate) > 0 ? Number(f.rrate) / r.rate : 1, x = revItems(r, f); return x ? r2(x[i].qty * r2(x[i].price * k)) : r2(r.items[i].amount * k); }
+function revLines(r, f) { return revLines0(r, f).map(function (x, i) { var c = acRead(f, i, revAcAmt(r, f, i)); x.acct = c.acct || ''; if (c.accts) x.accts = c.accts; if (c.err) x.acErr = c.err; return x; }); }
+function revLines0(r, f) { return r.items.map(function (it, i) { var l = f['rl' + i] || '', a = l === 'none' ? f['ra' + i] || '' : '', nn = String(f['rn' + i] || '').trim(); if (l === '__new') return { line: nn ? 'new:' + nn : '', lineName: nn, newl: true, newTotal: f['rt' + i] || '', act: '', actName: '', acct: f['rk' + i] || '' }; return { line: l, lineName: l === 'none' ? 'Not in the budget' : (LINE[l] ? LINE[l].name : ''), cause: l === 'none' ? f['rc' + i] || '' : '', act: a, actName: a && LINE[a] ? LINE[a].name : '', acct: f['rk' + i] || '' }; }); }
+/* o: v = where the answers are (rk = the account, or 2; sa, sb = the two accounts; sm = the amount of the first), i = the item, at = data-f or data-m,
+   id, label, base = the usual account, bt = why it is the usual one, amt() = the amount to split, fmt = how money is written */
+var acReg = {};
+function acLab(id) { var L = lineAccts(id), n = L.length === 1 ? String(L[0].a.name || '') : ''; return acctName(id) + (n && n.toLowerCase() !== acctName(id).toLowerCase() ? ' (' + n + ')' : ''); }
+function acCtl(o) {
+  var v = o.v, i = o.i, two = v['rk' + i] === '2', A = FIN_ACCTS.map(function (a) { return [a[0], acLab(a[0])]; }), at = o.at;
+  var h = field(o.label, o.id + i, '<select class="cyp-input in" id="' + o.id + i + '" ' + at + '="rk' + i + '" data-r="1" data-ks="1">' + options(A.map(function (a) { return [a[0], a[1] + (a[0] === o.base ? o.bt || ' (of the department)' : '')]; }).concat([['2', 'Split between two accounts']]), v['rk' + i] || o.base) + '</select>');
+  if (!two) return h;
+  if (!v['sa' + i]) v['sa' + i] = o.base; acReg[o.id + i] = o;
+  var sel = function (k, n, L) { return field(n, o.id + i + k, '<select class="cyp-input in" id="' + o.id + i + k + '" ' + at + '="' + k + i + '" data-r="1" data-ks="1">' + options(L, v[k + i] || '') + '</select>'); };
+  return h + '<div class="cyp-card card item" id="' + o.id + i + '-two" role="group" aria-label="The two accounts">' + sel('sa', 'First account', A.filter(function (a) { return a[0] !== v['sb' + i]; })) +
+    field('It pays', o.id + i + 'sm', '<input class="cyp-input in" id="' + o.id + i + 'sm" ' + at + '="sm' + i + '" type="number" min="0" step="any" inputmode="decimal" value="' + esc(v['sm' + i] == null ? '' : v['sm' + i]) + '">') +
+    sel('sb', 'Second account', [['', 'Choose one']].concat(A.filter(function (a) { return a[0] !== v['sa' + i]; }))) + '<div class="s b num" data-acrest="' + o.id + i + '" aria-live="polite">' + acRest(o) + '</div></div>';
+}
+function acRest(o) {
+  var A = r2(o.amt()), k = Number(o.v['sm' + o.i]), sb = o.v['sb' + o.i]; if (!(A > 0)) return 'Write the amount of the expense first.';
+  return !(k > 0) ? 'To split: ' + o.fmt(A) : k >= A - 0.004 ? 'The first account pays less than ' + o.fmt(A) + '.' : esc(sb ? acLab(sb) : 'The second account') + ' pays ' + o.fmt(r2(A - k));
+}
+function acNote() { document.querySelectorAll('[data-acrest]').forEach(function (e) { var o = acReg[e.dataset.acrest]; if (o) { var t = acRest(o); if (e.innerHTML !== t) e.innerHTML = t; } }); }
+/* what was chosen for an item: { acct } or { accts }; err when something is missing */
+function acRead(v, i, amt) {
+  if (v['rk' + i] !== '2') return { acct: v['rk' + i] || '' };
+  var k = r2(Number(v['sm' + i])), a = v['sa' + i], b = v['sb' + i];
+  if (!b || !a) return { err: 'Choose the second account.' }; if (!(k > 0)) return { err: 'Write how much the first account pays.' };
+  if (k >= amt - 0.004) return { err: 'The first account pays the whole amount. Write less, or choose one account.' };
+  return { accts: [{ a: a, k: k }, { a: b, k: r2(amt - k) }] };
+}
+function acErr(L) { for (var i = 0; i < L.length; i++) if (L[i].err) return (L.length > 1 ? 'Item ' + (i + 1) + ': ' : '') + L[i].err; return ''; }
+function acFill(v, i, o, base, amt) {
+  if (o.accts) { var s = o.accts[0].k + o.accts[1].k; v['rk' + i] = '2'; v['sa' + i] = o.accts[0].a; v['sb' + i] = o.accts[1].a; v['sm' + i] = String(amt > 0 ? r2(amt * o.accts[0].k / s) : o.accts[0].k); }
+  else v['rk' + i] = o.acct || base;
+}
+/* who pays a request, in words, for the amount asked, recommended or approved */
+function acText(r, amt) { var L = finReqAccts(r, amt); return L.map(function (x) { return esc(acLab(x.a)) + (L.length > 1 ? ' <b class="num">' + money(x.k) + '</b>' : ''); }).join(' \u00b7 '); }
+function acShow(r) { return finPart(r.section) === 'C' || finHasAccts(r); }
+function acSplit(r) { return !!r.items && r.items.some(function (it) { return !!it.accts; }); }
+/* the part of a request that is of an account */
+function acShare(r, id) { var L = finReqAccts(r); return L.length > 1 ? finReqShare(r, id) : acctOf(r) === id ? 1 : 0; }
+function acCan(r) { return canLine() && finTakes(S.me, r.section) && acShow(r) && ['Waiting', 'Next week', 'Approved'].indexOf(r.status) >= 0 && !r.month && !r.closed && !(finPaid(r) > 0); }
+/* the window opened from a request */
+function acHtml(r, m, err) {
+  var L = r.items || [r], A = finFull(r), T = L.reduce(function (n, it) { return n + it.amount; }, 0);
+  return '<h1>Which account pays</h1><table class="cyp-table fin-reqs fin-kv" id="ac-kv"><tbody>' + kvT('Request', reqNo(r) + ' ' + esc(r.what)) + kvT('Department', esc(secName(r.section))) + kvT(r.status === 'Approved' ? 'Approved' : 'Amount', money(A)) + kvT('Now', acText(r)) + '</tbody></table>' +
+    L.map(function (it, i) { var k = acAmt(r, i); return acCtl({ v: m, i: i, at: 'data-m', id: 'ac-', label: L.length > 1 ? (i + 1) + '. ' + esc(it.what || it.lineName) + ', ' + money(k) : 'Paid from', base: finReqAcct(r), bt: r.salary && finSalAcct() ? ' (for the salaries)' : '', amt: function () { return k; }, fmt: money }); }).join('') +
+    (r.status === 'Approved' ? '<div class="s">The amount and the approval do not change.</div>' : '') + err + '<div class="btns"><button type="button" class="cyp-btn cyp-btn--primary btn pri" id="ac-save" data-a="acSave">Save</button><button type="button" class="cyp-btn btn" id="ac-back" data-a="openReq" data-id="' + esc(r.id) + '">Back</button></div>';
+}
+/* the amount of an item, brought to the approved amount */
+function acAmt(r, i) { var L = r.items || [r], T = L.reduce(function (n, it) { return n + it.amount; }, 0); return r2(L[i].amount * (T > 0 ? r.amount / T : 1)); }
+/* the new request: Mulenga and Chiwele, for a commercial department */
+function acForm() { var f = S.ui.form; return canLine() && !f.emg && !!f.section && finPart(f.section) === 'C'; }
+function acFormBase() { var f = S.ui.form; return (f.salary && finSalAcct()) || finAcct(f.section); }
+function acFormAmt(i) { return i ? xAmount(xItems()[i - 1] || { qty: 0, price: 0 }) : Number(S.ui.form.amount) || 0; }
+function acFormCtl(i) { return !acForm() ? '' : acCtl({ v: S.ui.form, i: i, at: 'data-f', id: 'rq-acct', label: 'Paid from', base: acFormBase(), amt: function () { return acFormAmt(i); }, fmt: fmoney }); }
+function acFormRead(i) { return acForm() ? acRead(S.ui.form, i, acFormAmt(i)) : {}; }
+function acPut(it, c) { if (c.accts) it.accts = c.accts; else if (c.acct) it.acct = c.acct; return it; }
 function revActSelect(r, i, val) {
   var sec = SEC[r.section], opt = function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === val ? ' selected' : '') + '>' + esc(l.id) + ' ' + esc(l.name) + '</option>'; };
   var body = sec ? sec.lines.map(opt).join('') : FIN_BUDGET.sections.filter(function (sc) { return finPart(sc.code) === finPart(r.section); }).map(function (sc) { return '<optgroup label="' + esc(sc.name) + '">' + sc.lines.map(opt).join('') + '</optgroup>'; }).join('');
@@ -2214,11 +2272,11 @@ function rateField(r, f) {
     '<div class="s b num" id="rv-kw">' + esc(r.cur) + ' ' + kw(r.curAmount) + (Number(f.rrate) > 0 ? ' = ' + money(r2(r.curAmount * Number(f.rrate))) : '') + '</div>';
 }
 /* ban: the Banana code is no longer asked (beta 1.59); a code written before goes back as it was, so it is not lost */
-function revDraftOf(r, f, rec) { return { lines: r.items.map(function (it, i) { return f['rl' + i] || ''; }), accts: r.items.map(function (it, i) { return f['rk' + i] || ''; }), causes: r.items.map(function (it, i) { return f['rl' + i] === 'none' ? f['rc' + i] || '' : ''; }), newTotals: r.items.map(function (it, i) { return f['rl' + i] === '__new' ? f['rt' + i] || '' : ''; }), newNames: r.items.map(function (it, i) { return f['rl' + i] === '__new' ? String(f['rn' + i] || '').trim() : ''; }), prio: f.prio || '', nature: f.nat || '', banana: f.ban || '', recommend: f.recm || '', just: f.just || '', note: f.rnote || '', items: rec ? rec.map(function (x) { return { qty: x.qty, price: x.price }; }) : null }; }
+function revDraftOf(r, f, rec) { return { lines: r.items.map(function (it, i) { return f['rl' + i] || ''; }), accts: r.items.map(function (it, i) { return f['rk' + i] === '2' ? '' : f['rk' + i] || ''; }), splits: r.items.map(function (it, i) { return acRead(f, i, revAcAmt(r, f, i)).accts || null; }), causes: r.items.map(function (it, i) { return f['rl' + i] === 'none' ? f['rc' + i] || '' : ''; }), newTotals: r.items.map(function (it, i) { return f['rl' + i] === '__new' ? f['rt' + i] || '' : ''; }), newNames: r.items.map(function (it, i) { return f['rl' + i] === '__new' ? String(f['rn' + i] || '').trim() : ''; }), prio: f.prio || '', nature: f.nat || '', banana: f.ban || '', recommend: f.recm || '', just: f.just || '', note: f.rnote || '', items: rec ? rec.map(function (x) { return { qty: x.qty, price: x.price }; }) : null }; }
 function revForm(r) {
   var dr = r.rvDraft || {}, nf = { rid: r.id, prio: dr.prio || r.prio || '', nat: dr.nature || r.nature || (r.emergency ? 'Exceptional' : 'Normal'), ban: dr.banana != null ? dr.banana : (r.banana || ''), recm: dr.recommend || r.revRec || 'yes', just: [dr.just || r.revJust || '', dr.note || r.revNote || ''].filter(function (x) { return !!x; }).join('. '), rnote: '' }, ri = dr.items || r.rvItems;
   nf.rpay = r.pay || 'bank';
-  r.items.forEach(function (it, i) { nf['rk' + i] = (dr.accts && dr.accts[i]) || it.acct || finReqAcct(r); nf['rn' + i] = (dr.newNames && dr.newNames[i]) || ''; nf['ra' + i] = it.act || ''; nf['rc' + i] = (dr.causes ? dr.causes[i] : it.cause) || ''; nf['rt' + i] = (dr.newTotals && dr.newTotals[i]) || ''; nf['rl' + i] = (dr.lines && dr.lines[i]) || it.line || ''; nf['rq' + i] = ri ? String(ri[i].qty) : String(it.qty); nf['rp' + i] = ri ? String(ri[i].price) : String(it.price); });
+  r.items.forEach(function (it, i) { acFill(nf, i, dr.splits && dr.splits[i] ? { accts: dr.splits[i] } : dr.accts && dr.accts[i] ? { acct: dr.accts[i] } : it, finReqAcct(r), ri ? r2(ri[i].qty * ri[i].price) : it.amount); nf['rn' + i] = (dr.newNames && dr.newNames[i]) || ''; nf['ra' + i] = it.act || ''; nf['rc' + i] = (dr.causes ? dr.causes[i] : it.cause) || ''; nf['rt' + i] = (dr.newTotals && dr.newTotals[i]) || ''; nf['rl' + i] = (dr.lines && dr.lines[i]) || it.line || ''; nf['rq' + i] = ri ? String(ri[i].qty) : String(it.qty); nf['rp' + i] = ri ? String(ri[i].price) : String(it.price); });
   return nf;
 }
 function chooser(id, legend, name, act, list, val) { return '<fieldset class="cyp-choice field" id="' + id + '"><legend>' + legend + '</legend><div class="cyp-choice__row">' + list.map(function (p) { return '<label><input type="radio" name="' + name + '" data-a="' + act + '" data-id="' + p[0] + '"' + (val === p[0] ? ' checked' : '') + '><span>' + p[1] + '</span></label>'; }).join('') + '</div></fieldset>'; }
@@ -2275,12 +2333,19 @@ function revList() {
   return h + '</tbody></table></div>' + eduTable() + revDone() + '</main>';
 }
 /* beta 1.35 (Mauro, 17/12): after the education review the social reviewer checks the money only, not a second review */
-function balInfo(code) {
+function balOf(r) { return !finHasAccts(r) ? balInfo(r.section) : finReqAccts(r, recOf(r)).map(function (a, i) { return balInfo(r.section, a, i); }).join(''); }
+function balInfo(code, one, n) {
+  if (one) return balInfo1(one, n);
   var id = finAcct(code), x = acctRows(finPart(code) === 'C' ? 'C' : 'S').filter(function (y) { return y.id === id; })[0], av = finAvail(V(), code, today().slice(0, 7));
   if (!x) return '';
   if (!x.last) return '<div class="cyp-banner cyp-banner--warn box" id="bal-info" role="status">' + di('triangle-alert') + '<div>No balance written for ' + esc(x.name) + (av != null ? '. Free from the money received: <b class="num">' + money(av) + '</b>.' : '. The app cannot check the money.') + '</div></div>';
   var old = x.last.day < finWeekKey(today());
   return '<div class="' + (old ? 'cyp-banner cyp-banner--warn box' : 'cyp-banner box') + '" id="bal-info" role="status">' + di(old ? 'triangle-alert' : 'landmark') + '<div>Free on ' + esc(x.name) + ': <b class="num">' + money(av != null ? av : x.avail) + '</b>, from the balance of ' + day(x.last.day) + '.' + (old ? ' This is older than Monday, so ask Chiwele or Mulenga for the new balance.' : '') + '</div></div>';
+}
+/* the money of one of the accounts of a request, next to its part */
+function balInfo1(a, n) {
+  var x = acctRows('S').concat(acctRows('C')).filter(function (y) { return y.id === a.a; })[0], av = finAvailA(V(), a.a, today().slice(0, 7)), id = 'bal-info' + (n || ''), bad = av == null || a.k > av + 0.005 || !x || !x.last || x.last.day < finWeekKey(today());
+  return '<div class="cyp-banner' + (bad ? ' cyp-banner--warn' : '') + ' box" id="' + id + '" role="status">' + di(bad ? 'triangle-alert' : 'landmark') + '<div>' + esc(acLab(a.a)) + ' pays <b class="num">' + money(a.k) + '</b>. ' + (av == null ? 'No balance written, so the app cannot check the money.' : 'Free: <b class="num">' + money(av) + '</b>' + (x && x.last ? ', from the balance of ' + day(x.last.day) : '') + '.') + '</div></div>';
 }
 function balWarn(part) {
   var L = acctRows(part).filter(function (x) { return !x.last || x.last.day < finWeekKey(today()); });
@@ -2355,7 +2420,7 @@ function scrReview() {
       (val === '__new' ? newLineFields({ id: 'rv-newl' + i, amt: 'rv-newt' + i, at: 'data-f', kn: 'rn' + i, kt: 'rt' + i, v: f, code: r.section, to: 'f:rl' + i }) : '') +
       (val === 'none' ? causeField('rv-cause' + i, 'rc' + i, f['rc' + i], r.section) : '') +
       (val === 'none' && finPart(r.section) === 'S' && !noBud(r.section) ? field('Activity of this expense', 'rv-act' + i, revActSelect(r, i, f['ra' + i] || '')) : '') +
-      field(n > 1 ? 'Account of item ' + (i + 1) : 'Account', 'rv-acct' + i, revAcctSel(r, i, f['rk' + i])) +
+      acCtl({ v: f, i: i, at: 'data-f', id: 'rv-acct', label: n > 1 ? 'Account of item ' + (i + 1) : 'Account', base: finReqAcct(r), bt: r.salary && finSalAcct() ? ' (for the salaries)' : '', amt: function () { return revAcAmt(r, f, i); }, fmt: money }) +
       (i === 0 && n > 1 && val ? '<button type="button" class="cyp-btn btn" data-a="revAll">Same line for the ' + n + ' items</button>' : '');
   });
   var budK = bud.filter(function (b) { return b.line !== '__new'; });
@@ -2499,11 +2564,11 @@ function scrRet() {
 }
 /* what each commercial account would be left with if the Director approved its requests of the week (Chiwele, 1/12) */
 function comScen(list, id) {
-  var R = acctRows('C').filter(function (x) { return x.now || list.some(function (r) { return acctOf(r) === x.id; }); });
+  var R = acctRows('C').filter(function (x) { return x.now || list.some(inAcct(x.id)); });
   if (!R.length) return '';
   var h = '<div class="cyp-scroll"><table class="cyp-table cyp-table--dense fin-reqs" id="' + id + '"><caption>If the Director approves, by account</caption><thead><tr><th scope="col">Account</th><th scope="col" class="num">Requests</th><th scope="col" class="num">Recommended</th><th scope="col" class="num">Available now</th><th scope="col" class="num">Left after</th></tr></thead><tbody>';
   R.forEach(function (x) {
-    var l = list.filter(inAcct(x.id)), prop = r2(sumR(l));
+    var l = list.filter(inAcct(x.id)), prop = r2(l.reduce(function (n, r) { return n + recOf(r) * acShare(r, x.id); }, 0));
     h += '<tr><th scope="row">' + esc(x.name) + '</th><td class="num">' + l.length + '</td><td class="num">' + kw(prop) + '</td><td class="num">' + (x.avail != null ? kc(x.avail) : '–') + '</td><td class="num b">' + (x.avail != null ? kc(r2(x.avail - prop)) : '–') + '</td></tr>';
   });
   return h + '</tbody></table></div>';
@@ -2597,8 +2662,8 @@ function dueIn(to, keep) { var s = 0; V().requests.forEach(function (r) { if (r.
 /* approved and not paid yet: all of it, whatever the day it is needed */
 function owed(keep) { var s = 0; V().requests.forEach(function (r) { if (r.status === 'Approved' && !r.closed && (!keep || keep(r))) s += restOf(r); }); return r2(s); }
 /* the account a request pays from: the social part has one, each commercial activity its own */
-function acctOf(r) { return finVBank(V(), r.voucherId) || finReqAcct(r); }
-function inAcct(id) { return function (r) { return acctOf(r) === id; }; }
+function acctOf(r) { return finVBank(V(), r.voucherId) || finReqAccts(r)[0].a; }
+function inAcct(id) { return function (r) { return acShare(r, id) > 0; }; }
 /* what was written for an account, the last first */
 function acctLog(id) { var s = V().settings; return (id === 'SOC' ? s.cash : (s.bank || {})[id]) || []; }
 /* approved and not paid yet on an account */
@@ -2736,7 +2801,7 @@ function budStatus(r) {
   return 'Within';
 }
 /* the account is not written on the single request (Mauro, 2/12): the balances stay by account */
-function acctCell(r) { return ''; }
+function acctCell(r) { return finHasAccts(r) ? ' \u00b7 from ' + acText(r, recOf(r)) : ''; }
 function lineCell(r) { var ls = []; shares(r, 1).forEach(function (x) { if (ls.indexOf(x.line) < 0) ls.push(x.line); }); return ls.map(function (l) { return l === 'none' || !l ? (l ? 'Extra' : '–') : esc(l); }).join(', '); }
 function decData() {
   var ym = today().slice(0, 7), mb = monthOf(ym), wk = finWeekKey(today()), mm = monthMoney(ym), f = S.ui.form, sel = f.sel || {};
@@ -2764,7 +2829,7 @@ function kvRow(label, val, id) { return '<tr' + (id ? ' id="' + id + '"' : '') +
 function dirPart() { return !!S.me && (S.me.role === 'director' || S.me.role === 'viewer'); }
 function curPart() { return dirPart() && S.ui.dpart === 'C' ? 'C' : 'S'; }
 function curAcct() { return curPart() === 'C' && S.ui.dacct && acctsOf('C').indexOf(S.ui.dacct) >= 0 ? S.ui.dacct : ''; }
-function inView(part, acct) { return function (r) { return finPart(r.section) === part && (!acct || acctOf(r) === acct); }; }
+function inView(part, acct) { return function (r) { return finPart(r.section) === part && (!acct || acShare(r, acct) > 0); }; }
 function partBar() {
   if (!dirPart()) return '';
   var part = curPart(), acct = curAcct(), com = decList('C');
@@ -2777,6 +2842,7 @@ function partBar() {
   return h + '</div>';
 }
 /* the three pillars of a commercial category: budget, money on the account, what is to decide */
+function acW(acct) { return function (r) { return acct ? acShare(r, acct) : 1; }; }
 function comStrip(acct) {
   var ids = acct ? [acct] : acctsOf('C'), R = acctRows('C').filter(function (x) { return ids.indexOf(x.id) >= 0; }), f = inView('C', acct), v = V(), cf = v.settings.countFrom;
   var wr = R.filter(function (x) { return x.now; }), bal = 0, av = 0, ow = 0, paid = 0;
@@ -2788,7 +2854,7 @@ function comStrip(acct) {
     st('cs-budget', false, 'Budget', '–', 'No budget yet · paid ' + moneyR(r2(paid)) + ' since ' + day(cf)) +
     st('cs-cash', wr.length && av < 0, acct ? 'Available on the account' : 'Available on the accounts', wr.length ? (av < 0 ? 'short ' + moneyR(-r2(av)) : moneyR(r2(av))) : 'not written',
       wr.length ? 'balance ' + moneyR(r2(bal)) + (last ? ', ' + day(last.day) : '') + ' · approved, not paid ' + moneyR(r2(ow)) + (wr.length < R.length ? ' · ' + (R.length - wr.length) + ' not written' : '') : 'Write it in Funding') +
-    st('cs-dec', false, 'To decide', String(L.length), moneyR(r2(sumR(L)))) + '</div>';
+    st('cs-dec', false, 'To decide', String(L.length), moneyR(r2(L.reduce(function (n, r) { return n + recOf(r) * acW(acct)(r); }, 0)))) + '</div>';
 }
 /* this week and next week at a glance: what is to decide, approved, moved, refused, still in review (Stefano, 2/12) */
 /* what is left on the account (social: the cash) after what is approved and not paid; null when nobody wrote it */
@@ -2798,7 +2864,7 @@ function availFor(part, acct) {
   return R.length ? r2(R.reduce(function (n, x) { return n + x.avail; }, 0)) : null;
 }
 function weekFlow(part, acct, ok, dec, later) {
-  var av = availFor(part, acct), app = r2(ok.reduce(function (n, r) { return n + r.amount; }, 0)), td = r2(dec.reduce(function (n, r) { return n + recOf(r); }, 0)), mv = r2(later.reduce(function (n, r) { return n + askedOf(r); }, 0));
+  var av = availFor(part, acct), w = acW(acct), app = r2(ok.reduce(function (n, r) { return n + r.amount * w(r); }, 0)), td = r2(dec.reduce(function (n, r) { return n + recOf(r) * w(r); }, 0)), mv = r2(later.reduce(function (n, r) { return n + askedOf(r) * w(r); }, 0));
   var ln = function (id, label, v, cls) { return '<div id="' + id + '"' + (cls ? ' class="' + cls + '"' : '') + '><span>' + label + '</span><span class="k num">' + v + '</span></div>'; };
   if (av == null) return '<div class="fin-flow" id="wk-flow">' + ln('wf-start', 'Available this week', 'not known', 'm') + ln('wf-ok', '− Approved', moneyR(app)) + '</div>';
   var left = av, start = r2(av + app), after = r2(left - td);
@@ -2808,7 +2874,7 @@ function weekFlow(part, acct, ok, dec, later) {
 function weekBoard(part, acct) {
   var f = inView(part, acct), wk = finWeekKey(today()), nx = finAddDays(wk, 7), d = weekDecided(wk), T = trackList().filter(function (o) { return f(o.r); });
   var dec = decList(part).filter(f), ok = d.ok.filter(f), later = d.later.filter(f), no = d.no.filter(f), back = d.rev.filter(f), rev = T.map(function (o) { return o.r; }), late = T.filter(function (o) { return o.w.late; }).length;
-  var K = function (l, g) { return moneyR(r2(l.reduce(function (n, r) { return n + g(r); }, 0))); }, A = function (r) { return r.amount; };
+  var W = acW(acct), K = function (l, g) { return moneyR(r2(l.reduce(function (n, r) { return n + g(r) * W(r); }, 0))); }, A = function (r) { return r.amount; };
   var row = function (id, cls, label, l, g, main, extra) { return '<div class="fin-wrow' + (main ? ' main' : '') + '" id="' + id + '"><i class="dot ' + cls + '" aria-hidden="true"></i><span>' + label + (extra || '') + '</span><span class="n num">' + l.length + '</span><span class="k num">' + K(l, g) + '</span></div>'; };
   var bar = function (parts) { var t = parts.reduce(function (n, x) { return n + x[1]; }, 0); return '<div class="fin-bar" aria-hidden="true">' + parts.filter(function (x) { return x[1]; }).map(function (x) { return '<i class="' + x[0] + '" style="width:' + (100 * x[1] / t).toFixed(2) + '%"></i>'; }).join('') + '</div>'; };
   return '<div class="fin-weeks" id="dec-sum"><section class="fin-week" id="wk-this" aria-label="This week"><h2>This week <span class="s">' + day(wk) + ' – ' + day(finAddDays(wk, 6)) + '</span></h2>' +
@@ -2820,7 +2886,7 @@ function weekBoard(part, acct) {
 /* the line on the closed fold: what the person would read inside */
 function decSum(list) {
   var n = (list || []).length, av = availFor(curPart(), curAcct());
-  return plural(n, 'request', 'requests') + ' · ' + moneyR(r2(sumR(list || []))) + (av != null ? ' · available ' + moneyR(av) : '');
+  return plural(n, 'request', 'requests') + ' · ' + moneyR(r2((list || []).reduce(function (n, r) { return n + recOf(r) * acW(curPart() === 'C' ? curAcct() : '')(r); }, 0))) + (av != null ? ' · available ' + moneyR(av) : '');
 }
 function scrDec() {
   if (dirPart()) {
@@ -2981,7 +3047,7 @@ function vPick(r) { var f = S.ui.form, F = itemsFree(r), on = (f.vIt || {})[r.id
 function vPickAmt(r) { var on = (S.ui.form.vIt || {})[r.id]; return on ? Math.min(vAmt(r), itemsSum(itemsFree(r).filter(function (it) { return on.indexOf(it.i) >= 0; }))) : vAmt(r); }
 function vOpenReq(r) { return '<button type="button" class="fin-linkbtn fin-vopen" id="vch-open-' + esc(r.id) + '" data-a="openReq" data-id="' + esc(r.id) + '">Open the request</button>' + nameBtn(r); }
 function vPickList(r) {
-  var N = r.items && r.items.length > 1 ? itemsNow(r, finFull(r)) : [], t = finVItems(V(), r.id), on = vPick(r);
+  var N = r.items && r.items.length > 1 && !acSplit(r) ? itemsNow(r, finFull(r)) : [], t = finVItems(V(), r.id), on = vPick(r);
   if (!N.length) return '<div class="fin-vreq__bar">' + vOpenReq(r) + '</div>';
   /* the items stay closed until they are asked for, or when only some of them are ticked */
   var open = !!(S.ui.form.vOpen || {})[r.id] || !!(S.ui.form.vIt || {})[r.id];
@@ -3002,7 +3068,7 @@ function scrVch() {
   h += vchFilters(all, '<span id="vch-count">' + plural(list.length, 'request', 'requests') + (list.length < all.length ? ' of ' + all.length : '') + ', the last approved first</span>', list.length ? '<button type="button" class="cyp-btn btn" id="vch-all" data-a="vTickAll">' + (list.every(function (r) { return sel[r.id]; }) ? 'Untick the ones shown' : 'Tick the ones shown') + '</button>' : '');
   if (!list.length) h += '<div class="s m">No request with these filters.</div>';
   else h += '<div class="cyp-checklist cyp-checklist__rows checks" id="vch-list">' + list.map(function (r) {
-    return '<div class="fin-vreq" id="vch-r-' + esc(r.id) + '"><label class="fin-vrow"><input type="checkbox" data-a="vTick" data-id="' + esc(r.id) + '"' + (sel[r.id] ? ' checked' : '') + '><span class="fin-vrow__what"><b>' + esc(r.what) + '</b><span class="s m">' + reqNo(r) + ' · ' + esc(secName(r.section)) + askOn(r) + (r.status === 'Paid' ? ' · paid ' + d3(paidDay(r)) : ' · approved ' + d3(finToday(r.decidedAt || r.created))) + ' · ' + (r.pay === 'cash' ? 'cash' : 'bank') + (r.reimb ? ' · <b>reimbursement</b>' : '') + (r.receipt ? ' · receipt' : '') + (vAmt(r) < finFull(r) - 0.005 ? ' · rest of ' + vk(finFull(r)) : '') + '</span></span><span class="num b">' + (sel[r.id] && vPickAmt(r) < vAmt(r) - 0.005 ? '<span class="s m">' + vk(vPickAmt(r)) + ' of </span>' : '') + vk(vAmt(r)) + '</span></label>' + vPickList(r) + '</div>';
+    return '<div class="fin-vreq" id="vch-r-' + esc(r.id) + '"><label class="fin-vrow"><input type="checkbox" data-a="vTick" data-id="' + esc(r.id) + '"' + (sel[r.id] ? ' checked' : '') + '><span class="fin-vrow__what"><b>' + esc(r.what) + '</b><span class="s m">' + reqNo(r) + ' · ' + esc(secName(r.section)) + askOn(r) + (r.status === 'Paid' ? ' · paid ' + d3(paidDay(r)) : ' · approved ' + d3(finToday(r.decidedAt || r.created))) + ' · ' + (r.pay === 'cash' ? 'cash' : 'bank') + (r.reimb ? ' · <b>reimbursement</b>' : '') + (r.receipt ? ' · receipt' : '') + (vAmt(r) < finFull(r) - 0.005 ? ' · rest of ' + vk(finFull(r)) : '') + (finHasAccts(r) ? ' · from ' + acText(r, finFull(r)) + (finReqAccts(r).length > 1 ? '. One voucher for each account' : '') : '') + '</span></span><span class="num b">' + (sel[r.id] && vPickAmt(r) < vAmt(r) - 0.005 ? '<span class="s m">' + vk(vPickAmt(r)) + ' of </span>' : '') + vk(vAmt(r)) + '</span></label>' + vPickList(r) + '</div>';
   }).join('') + '</div>';
   if (picked.length || S.ui.err) h += '<div class="fin-vbar fin-vbar--s" id="vch-bar"><div class="b" id="vch-sel">' + plural(picked.length, 'request', 'requests') + ' ticked · K ' + vk(tot) + '</div><div class="btns">' +
     (tgt ? '<button type="button" class="cyp-btn cyp-btn--primary btn pri" id="vch-add" data-a="vAdd" data-id="editor">Add to ' + esc(tgt.no ? vName(tgt) : 'the new voucher') + '</button>'
@@ -3092,7 +3158,15 @@ function veVoucher() {
     actual: numIn(f.veActual), byName: v ? v.byName : S.me.name, status: v ? v.status : 'draft', cancelled: v ? v.cancelled : null,
     lines: (f.veLines || []).map(function (id) { var r = finFind(V().requests, id); return r ? { id: id, no: r.no || '', acct: f['veA_' + id] || '', what: f['veD_' + id] || '', receipt: !!r.receipt, amount: vePart(r), items: veItems(r), full: finFull(r), later: veLater(r), paid: r.status === 'Paid' } : null; }).filter(function (x) { return !!x; }) };
 }
-function vePart(r) { var f = S.ui.form, x = f['veP_' + r.id]; return x != null && x !== '' && Number(x) > 0 ? r2(Number(x)) : vRest(r, f.veId || ''); }
+function vePart(r) { var f = S.ui.form, x = f['veP_' + r.id]; return x != null && x !== '' && Number(x) > 0 ? r2(Number(x)) : acOnV(r) || vRest(r, f.veId || ''); }
+/* the part of a request that the bank account of the voucher being written still has to pay; 0 when it is of one account, or of others */
+function acOnV(r) { var f = S.ui.form, L = finReqAccts(r); if (L.length < 2 || !f.veBank) return 0; var x = finAcctLeft(V(), r, f.veId || '').filter(function (y) { return y.a === f.veBank; })[0]; return x ? Math.min(x.k, vRest(r, f.veId || '')) : 0; }
+/* the bank account of a new voucher: the last one used, or one that has to pay the request */
+function acBank(rs, cur) { var r = rs.filter(finHasAccts)[0]; if (!r) return cur; var L = finAcctLeft(V(), r).filter(function (x) { return x.k > 0.005; }); return !L.length || L.some(function (x) { return x.a === cur; }) ? cur : L[0].a; }
+function acVNote(id) {
+  var r = finFind(V().requests, id), b = S.ui.form.veBank; if (!r || !finHasAccts(r)) return ''; var L = finReqAccts(r, finFull(r)), ok = !b || L.some(function (x) { return x.a === b; });
+  return '<div class="s' + (ok ? '' : ' cyp-text-danger') + '" id="ve-acct-' + esc(id) + '">Paid from ' + acText(r, finFull(r)) + (ok ? L.length > 1 ? '. One voucher for each account.' : '' : '. The bank account of this voucher is another one.') + '</div>';
+}
 /* the receipt of a request paid with more vouchers goes with the last one */
 function veLater(r) { var L = finVLast(V(), r), id = S.ui.form.veId || ''; if (L) return L.id !== id ? L.no : ''; return finVParts(V(), r.id).length && vRest(r, '') > 0.005 ? 'later' : ''; }
 function vePartNote(l, vid) {
@@ -3107,18 +3181,19 @@ function veLoad(v, add) {
   f.veId = v ? v.id : ''; f.veNo = v ? v.no : nextVoucherNo(); f.veDate = v ? v.date : today(); f.veProj = v ? v.project : lv ? lv.project : 'A.P.J.'; f.vePayee = v ? v.payee : ''; f.veCheque = v ? v.cheque : ''; f.veTransfer = v ? v.transfer : ''; f.veRec = v ? v.recBy : ''; f.veKind = v ? v.kind : ''; f.veBank = v ? v.bank || '' : lv && lv.bank ? lv.bank : '';
   f.veActual = v && v.actual != null ? String(v.actual) : ''; f.veRecorded = !!(v && v.recorded); f.veLines = [];
   (v ? v.lines : []).forEach(function (l) { f.veLines.push(l.id); f['veA_' + l.id] = l.acct; f['veD_' + l.id] = l.what; f['veR_' + l.id] = !!l.receipt; f['veP_' + l.id] = String(l.amount); if (l.items) f['veI_' + l.id] = l.items.slice(); });
+  if (!v && add) f.veBank = acBank(add, f.veBank);
   (add || []).forEach(vePut);
 }
 /* a request ticked in To voucher goes on the voucher being written, whole or with the items ticked; the ones already on it stay */
 function vePut(r) {
   var f = S.ui.form, on = (f.vIt || {})[r.id], at = f.veLines.indexOf(r.id) >= 0;
   if (!at) { f.veLines.push(r.id); f['veA_' + r.id] = vAcct(r); f['veD_' + r.id] = String(r.what).slice(0, 80); f['veR_' + r.id] = !!r.receipt; }
-  if (r.items && r.items.length > 1 && (on || at)) veItSet(r, (at ? veIts(r) : []).concat(vPick(r)));
+  if (r.items && r.items.length > 1 && !acSplit(r) && (on || at)) veItSet(r, (at ? veIts(r) : []).concat(vPick(r)));
 }
 /* the items of a request on the voucher being written */
 function veIts(r) { var l = veLine(r); return itemsOn(r, l).map(function (it) { return it.i; }); }
 function veLine(r) { return { amount: vePart(r), items: veItems(r) }; }
-function veItems(r) { var f = S.ui.form, on = f['veI_' + r.id], F; if (on) return on; F = itemsFree(r, f.veId); return r.items && F.length && F.length < r.items.length ? F.map(function (it) { return it.i; }) : undefined; }
+function veItems(r) { var f = S.ui.form, on = f['veI_' + r.id], F; if (on) return on; F = itemsFree(r, f.veId); if (F.length && !(Number(f['veP_' + r.id]) > 0) && acOnV(r) > 0) F = F.filter(function (it) { return (r.items[it.i].acct || finReqAcct(r)) === f.veBank; }); return r.items && F.length && F.length < r.items.length ? F.map(function (it) { return it.i; }) : undefined; }
 function veItSet(r, on) {
   var f = S.ui.form, F = itemsFree(r, f.veId).filter(function (it) { return on.indexOf(it.i) >= 0; });
   if (!F.length) { f.veLines = f.veLines.filter(function (id) { return id !== r.id; }); delete f['veI_' + r.id]; delete f['veP_' + r.id]; return; }
@@ -3148,11 +3223,11 @@ function scrVedit() {
     field('Cheque n.', 've-cheque', input('ve-cheque', 'veCheque', f.veCheque, 'text', 'maxlength="30" data-vp="1"' + dis)) + field('Transfer ref.', 've-transfer', input('ve-transfer', 'veTransfer', f.veTransfer, 'text', 'maxlength="40" data-vp="1"' + dis)) +
     field('Received by', 've-rec', input('ve-rec', 'veRec', f.veRec, 'text', 'maxlength="60" data-vp="1"' + dis)) + '</div>' +
     chooser('ve-kind', 'Funds', 'vekind', 'veKind', [['assoc', 'Associazione'], ['cond', 'Condivisione'], ['', 'Neither']], f.veKind || '') +
-    field('Bank account', 've-bank', '<select class="cyp-input in" id="ve-bank" data-f="veBank" data-vp="1"' + dis + '>' + options([['', 'Choose the account']].concat(FIN_ACCTS.map(function (a) { return [a[0], bankName(a[0])]; })), f.veBank || '') + '</select>');
+    field('Bank account', 've-bank', '<select class="cyp-input in" id="ve-bank" data-f="veBank" data-vp="1" data-r="1" data-ks="1"' + dis + '>' + options([['', 'Choose the account']].concat(FIN_ACCTS.map(function (a) { return [a[0], bankName(a[0])]; })), f.veBank || '') + '</select>');
   form += '<table class="cyp-table cyp-table--dense fin-vlines" id="ve-lines"><caption>Lines</caption><thead><tr><th scope="col">Account</th><th scope="col">Description</th><th scope="col" class="num">Amount (K)</th><th scope="col"><span class="fin-sr">Take off</span></th></tr></thead><tbody>' +
     (w.lines.length ? w.lines.map(function (l) { var id = esc(l.id);
       return '<tr><td data-l="Account"><label class="fin-sr" for="ve-a-' + id + '">Account, ' + esc(l.what) + '</label>' + input('ve-a-' + id, 'veA_' + l.id, l.acct, 'text', 'maxlength="24" data-vp="1"' + dis) + '</td><td data-l="Description"><label class="fin-sr" for="ve-d-' + id + '">Description, ' + esc(l.no) + '</label>' + input('ve-d-' + id, 'veD_' + l.id, l.what, 'text', 'maxlength="80" data-vp="1"' + dis) +
-        '<div class="s m">' + esc(l.no) + (l.receipt ? ' · receipt in' : l.paid && fin ? ' · receipt missing' : '') + '</div>' + (ro ? vLineItems(l) : veLineIts(l)) + '</td><td class="num fin-vpart">' + (ro ? vk(l.amount) : '<label class="fin-sr" for="ve-p-' + id + '">Amount on this voucher, ' + esc(l.no) + '</label>' + input('ve-p-' + id, 'veP_' + l.id, S.ui.form['veP_' + l.id] != null ? S.ui.form['veP_' + l.id] : String(l.amount), 'number', 'min="0" step="any" inputmode="decimal" data-vp="1"')) + vePartNote(l, w.id) + '</td><td>' + (ro ? '' : '<button type="button" class="cyp-btn btn fin-vrm" data-a="veOff" data-id="' + id + '" aria-label="Take ' + esc(l.no) + ' off the voucher" title="Take off the voucher">' + di('x') + '<span class="fin-vrm__t">Take off</span></button>') + '</td></tr>'; }).join('')
+        '<div class="s m">' + esc(l.no) + (l.receipt ? ' · receipt in' : l.paid && fin ? ' · receipt missing' : '') + '</div>' + (ro ? vLineItems(l) : veLineIts(l)) + acVNote(l.id) + '</td><td class="num fin-vpart">' + (ro ? vk(l.amount) : '<label class="fin-sr" for="ve-p-' + id + '">Amount on this voucher, ' + esc(l.no) + '</label>' + input('ve-p-' + id, 'veP_' + l.id, S.ui.form['veP_' + l.id] != null ? S.ui.form['veP_' + l.id] : String(l.amount), 'number', 'min="0" step="any" inputmode="decimal" data-vp="1"')) + vePartNote(l, w.id) + '</td><td>' + (ro ? '' : '<button type="button" class="cyp-btn btn fin-vrm" data-a="veOff" data-id="' + id + '" aria-label="Take ' + esc(l.no) + ' off the voucher" title="Take off the voucher">' + di('x') + '<span class="fin-vrm__t">Take off</span></button>') + '</td></tr>'; }).join('')
       : '<tr><td colspan="4" class="s m" id="ve-nolines">No request on it yet.</td></tr>') +
     '</tbody><tfoot><tr><th scope="row" colspan="2">Total</th><td class="num b" id="ve-total">' + vk(w.lines.reduce(function (n, l) { return n + l.amount; }, 0)) + '</td><td></td></tr></tfoot></table>';
   if (!ro) form += '<button type="button" class="cyp-btn btn" id="ve-addreq" data-a="veAddReq">' + di('plus') + 'Add approved requests</button>';
@@ -3304,11 +3379,11 @@ function itemsSum(L) { return r2(L.reduce(function (n, x) { return n + x.amount;
 /* the items of a request on one line of a voucher: the ones chosen, or all of them */
 function itemsOn(r, l) {
   if (!r || !r.items || r.items.length < 2) return [];
-  if (!l.items || !l.items.length) return itemsNow(r, l.amount);
+  if (!l.items || !l.items.length) return acSplit(r) ? [] : itemsNow(r, l.amount);
   var L = itemsNow(r, finFull(r)).filter(function (it) { return l.items.indexOf(it.i) >= 0; }), s = itemsSum(L); return s > 0 ? itemsTo(L, s, l.amount) : L;
 }
 /* the items of a request not on a voucher yet; skip: the voucher being written */
-function itemsFree(r, skip) { if (!r.items || r.items.length < 2) return []; var t = finVItems(V(), r.id, skip || ''); return itemsNow(r, finFull(r)).filter(function (it) { return !t[it.i]; }); }
+function itemsFree(r, skip) { if (!r.items || r.items.length < 2 || acSplit(r)) return []; var t = finVItems(V(), r.id, skip || ''); return itemsNow(r, finFull(r)).filter(function (it) { return !t[it.i]; }); }
 function itemQty(it) { return it.qty ? kw(it.qty) + ' ' + (it.unit ? esc(it.unit) : it.qty === 1 ? 'piece' : 'pieces') : ''; }
 function rcItemOn(r, i) { return !!r.receipt || !!(r.rcItems && r.rcItems[i]); }
 function rcFiles(r) { return r.rcpts && r.rcpts.length ? r.rcpts : r.rcptFile ? [{ file: r.rcptFile, at: r.rcptAt, by: r.rcptBy }] : []; }
@@ -4132,7 +4207,7 @@ function modal() {
     var r = finFind(V().requests, x.id); if (!r) { S.ui.modal = null; return ''; }
     var own = r.by === S.me.id || S.me.sections.indexOf(r.section) >= 0, acc = S.me.role === 'accountant';
     h += '<div class="row"><h1>' + reqNo(r) + '</h1>' + pill(r) + (r.salary ? '<span class="cyp-tag" id="w-sal">' + di('users') + 'Salaries of ' + esc(monthOf(r.salary).name) + '</span>' : '') + reimbTag(r) + '</div><div class="cyp-card card"><div class="wrap"><span class="sec">' + secDisc(r.section) + esc(secName(r.section)) + '</span><span class="cyp-tag tag">' + prioText(r) + '</span>' + (r.emergency ? '<span class="cyp-tag cyp-tag--warn pill em">' + di('triangle-alert') + 'Emergency</span>' : '') + '</div><div class="row"><div class="b">' + esc(r.what) + '</div><div class="b num">' + reqMoney(r) + '</div></div>' +
-      '<div class="s">Needed on ' + day(r.needed) + ' · ' + plural(r.notice, 'working day', 'working days') + ' notice</div><div class="s">Pay by ' + payText(r) + '</div><div class="s m">Asked ' + day(r.created) + ' by ' + esc(byOf(r)) + (accAsked(r) ? ' (Reviewer, for the section)' : '') + '</div>' + (r.food ? '<div class="s num">' + foodText(r) + '</div>' : '') +
+      '<div class="s">Needed on ' + day(r.needed) + ' · ' + plural(r.notice, 'working day', 'working days') + ' notice</div><div class="s">Pay by ' + payText(r) + '</div>' + (acShow(r) ? '<div class="s" id="md-acct">Paid from: ' + acText(r) + '</div>' : '') + '<div class="s m">Asked ' + day(r.created) + ' by ' + esc(byOf(r)) + (accAsked(r) ? ' (Reviewer, for the section)' : '') + '</div>' + (r.food ? '<div class="s num">' + foodText(r) + '</div>' : '') +
       (r.emergency ? '<div class="s" style="color:var(--warn)">' + esc(r.reason) + ': ' + esc(r.why) + '</div>' : '') + (r.purpose ? '<div class="s" id="md-purpose">Why: ' + esc(r.purpose) + '</div>' : '') + (r.planned ? '<div class="s m">Planned: ' + plannedText(r.planned) + '</div>' : '') + (isRows(r) ? rowsIn(r) : '') + nameBtn(r) + '</div>' + reqBoxes(r);
     if (r.items && r.month) { h += '<div class="cyp-card card">'; r.items.forEach(function (it) { h += '<div class="row"><div>' + esc(LINE[it.line] ? LINE[it.line].name : it.lineName || it.line) + '</div><div class="num">' + money(it.amount) + '</div></div>'; }); h += '</div>'; }
     h += docs(docsOf(r, finSeesAll(S.me)));
@@ -4167,6 +4242,7 @@ function modal() {
     if (docTodo(r) && (own || acc)) h += '<div class="cyp-card card">' + mField('Amount spent, in Kwacha', 'md-spent', 'spent', 'number', 'min="0" inputmode="decimal"') + '<div class="cyp-field field"><label for="md-rec">Photo of a quotation or supporting document</label><input class="cyp-input in" id="md-rec" type="file" accept="image/*" data-photo="receipt"><span class="cyp-field__help">Not the receipt: the Accountant keeps the receipt with the printed request.</span></div>' + (m.photo ? '<div class="good s">Photo added.</div>' + docNew(m.photo, 'To save') : '') + '<button type="button" class="cyp-btn cyp-btn--primary btn pri" data-a="receipt" data-id="' + esc(r.id) + '">' + (m.photo ? 'Save the document' : 'Save without a photo') + '</button></div>';
     if (r.cur || r.supplier || (isOpenReq(r) && r.needed)) h += '<div class="cyp-card card" id="md-pay">' + (r.cur ? '<div class="s" id="md-cur">' + esc(curText(r)) + '</div>' : '') + (r.supplier ? '<div class="s">Supplier: <b>' + esc(r.supplier) + '</b></div>' : '') + (isOpenReq(r) && r.needed ? '<div class="s">' + esc(payDayText(r)) + '</div>' : '') + '</div>';
     if ((r.status === 'Review' || r.status === 'Waiting' || r.status === 'Next week') && (r.by === S.me.id || r.behalfId === S.me.id)) h += '<button type="button" class="cyp-btn btn" id="md-take" data-a="reqTake" data-id="' + esc(r.id) + '">Take it back to change it</button>';
+    if (acCan(r)) h += finVParts(V(), r.id).length ? '<div class="s m" id="md-acct-v">On a payment voucher. To change the account that pays, take the request off the voucher first.</div>' : '<button type="button" class="cyp-btn btn" id="md-acct-go" data-a="acOpen" data-id="' + esc(r.id) + '">' + di('landmark') + 'Change or split the account</button>';
     if (r.status === 'To revise' && (own || acc)) h += '<button type="button" class="cyp-btn btn" data-a="reviseOpen" data-id="' + esc(r.id) + '">' + (isDraft(r) ? 'Open the draft' : 'Change and send again') + '</button>';
     if (isDraft(r) && (r.by === S.me.id || r.behalfId === S.me.id)) h += '<button type="button" class="cyp-btn btn" id="md-deldraft" data-a="cancelReq" data-id="' + esc(r.id) + '">Delete the draft</button>';
     if (r.status === 'Review' && finCanRev(S.me, r)) h += '<button type="button" class="cyp-btn btn" data-a="revOpen" data-id="' + esc(r.id) + '">Review</button>';
@@ -4204,7 +4280,7 @@ function modal() {
       (dw.place !== 'done' && !(S.me.role === 'director' && dw.place === 'director') ? '<div class="s' + (dw.late ? ' cyp-text-danger b' : '') + '" id="dc-where">' + esc(whereText(dr, dw)) + ', since ' + day(dw.since) + ' · ' + plural(dw.days, 'day', 'days') + (dw.late ? ' · late' : '') + '</div>' : '') +
       (dr.status === 'To revise' && dr.note ? '<div class="cyp-note cyp-note--warn" id="dc-back" role="status"><b>Sent back by ' + esc(dr.decidedBy || 'the reviewer') + (dr.decidedAt ? ', ' + day(finToday(dr.decidedAt)) : '') + '</b><div>' + esc(dr.note) + '</div></div>' : '') +
       (dskip && dcan ? '<div class="cyp-note cyp-note--warn" id="dc-skip" role="status">Not reviewed yet: deciding now skips the review.</div>' : '') + '<table class="cyp-table" id="dc-kv"><tbody>' +
-      kvRow('Department', esc(secName(dr.section)) + (finPart(dr.section) === 'C' ? ' · commercial' : '')) + kvRow('Asked by', esc(byOf(dr)) + ', ' + day(dr.created)) + kvRow('Needed on', day(dr.needed)) + kvRow('Pay by', payText(dr)) +
+      kvRow('Department', esc(secName(dr.section)) + (finPart(dr.section) === 'C' ? ' · commercial' : '')) + kvRow('Asked by', esc(byOf(dr)) + ', ' + day(dr.created)) + kvRow('Needed on', day(dr.needed)) + kvRow('Pay by', payText(dr)) + (acShow(dr) ? kvRow('Paid from', acText(dr, recOf(dr))) : '') +
       (dr.rev1 ? kvRow('First review', esc(dr.rev1.by) + ', ' + day(dayOf(dr.rev1.at)) + (dr.rev1.just ? '. ' + esc(dr.rev1.just) : '') + (dr.rev1.note ? '. ' + esc(dr.rev1.note) : '')) : '') + (dr.checkBy ? kvRow('Money checked by', esc(dr.checkBy.by) + ', ' + day(dayOf(dr.checkBy.at))) : '') + (dcan ? '' : kvRow('Priority', esc(dr.prio || '–'))) + kvRow('Nature', natureOf(dr) + (dr.emergency ? '<div class="s m">Short notice: ' + esc(dr.reason) + (dr.why ? ', ' + esc(dr.why) : '') + '</div>' : '')) + (dr.revBy ? kvRow('Advice', dr.revRec === 'no' ? '<span class="cyp-text-danger b">Do not approve</span>' : 'Approve') : '') + (dr.revJust ? kvRow('Reviewer\'s note', esc(dr.revJust)) : '') + (dr.rvItems ? kvRow('Recommended items', dr.items.map(function (it, i) { return esc(it.what) + ' ' + kw(dr.rvItems[i].qty) + ' at ' + kw(dr.rvItems[i].price); }).join(' · ')) : '') +
       (dr.food ? kvRow('Food', foodText(dr)) : '') + (dr.parts && dr.parts.length > 1 ? kvRow('Parts', 'In ' + dr.parts.length + ' parts, from ' + day(dr.parts[0].date) + ' to ' + day(dr.parts[dr.parts.length - 1].date)) : '') +
       (accAsked(dr) ? kvRow('Note', 'Asked by the Reviewer for the section') : isFixedReq(dr) ? kvRow('Note', 'Fixed cost') : '') +
@@ -4221,7 +4297,7 @@ function modal() {
     if (dxl.length) h += '<h2 class="heading-3" id="dc-acts-title">Activity of the expenses not in the budget</h2><div class="fin-xacts" id="dc-acts">' + dxl.map(function (it) { return '<div class="fin-xacts__row"><div><b>' + esc(it.what) + '</b> <span class="num">' + money(it.amount) + '</span></div><div class="s">' + esc(it.act + ' ' + (it.actName || '')) + '</div></div>'; }).join('') + '</div>';
     h += lastOk(dr, reqLines(dr).map(function (x) { return x.line; }));
     h += '<h2 class="heading-3">History of the request</h2>' + histHtml(dr) + '<div class="btns"><button type="button" class="cyp-btn btn" id="dc-print" data-a="printReq" data-id="' + esc(dr.id) + '">' + di('printer') + 'Print the request form</button></div>';
-    if (dcan) h += balInfo(dr.section) + mField('Approve, in Kwacha', 'dc-amt', 'amt', 'number', 'min="0" step="0.01" inputmode="decimal"') + err +
+    if (dcan) h += balOf(dr) + mField('Approve, in Kwacha', 'dc-amt', 'amt', 'number', 'min="0" step="0.01" inputmode="decimal"') + err +
       '<div class="btns"><button type="button" class="cyp-btn cyp-btn--no btn" data-a="decNote" data-id="Not approved">No</button>' +
       '<button type="button" class="cyp-btn btn" id="dc-rev" data-a="decNote" data-id="' + (dr.revAt && dr.items && !dskip ? 'Review' : 'To revise') + '">Send back for revision</button>' + (dskip ? '' : '<button type="button" class="cyp-btn btn" data-a="decNote" data-id="Next week">Next week</button>') +
       '<button type="button" class="cyp-btn cyp-btn--primary btn pri" id="dc-ok" data-a="decApprove">Approve</button></div>';
@@ -4333,6 +4409,7 @@ function modal() {
     if (!x.cancel) h += '<div class="btns"><button type="button" class="cyp-btn cyp-btn--primary btn pri" id="md-vprint" data-a="vPrint" data-id="' + esc(vv.id) + '">' + di('printer') + 'Print</button>' + (finVouch(S.me) && !vv.cancelled ? '<button type="button" class="cyp-btn btn" id="md-vcan" data-a="vCancel">Cancel the voucher</button>' : '') + close + '</div>';
   }
   if (x.type === 'xmove') h += moveHtml(x, m, err);
+  if (x.type === 'racct') { var ra = finFind(V().requests, x.id); if (!ra) { S.ui.modal = null; return ''; } h += acHtml(ra, m, err); }
   if (x.type === 'bmove') h += bmHtml(x, m, err, close);
   if (x.type === 'bcline') h += bcLineHtml(x, close);
   if (x.type === 'bcstart') h += bcStartHtml(err, close);
@@ -5134,9 +5211,9 @@ function planData(acct, ym, depth) {
   });
   /* the requests: approved ones on the day they are needed, the payments on their day, the others waiting for a decision */
   v.requests.forEach(function (q) {
-    if (acctOf(q) !== acct || q.status === 'Cancelled' || q.status === 'Not approved') return;
-    var sal = q.salary === ym && salFix, parts = partsOf(q), paid = finPaid(q), open = PLAN_OPEN.indexOf(q.status) >= 0, appr = q.status === 'Approved' || q.status === 'Paid';
-    paysOf(q).forEach(function (p) { if (inM(p.date)) { rowOf(p.date).outPaid += p.amount; } });
+    var sh = acShare(q, acct); if (!(sh > 0) || q.status === 'Cancelled' || q.status === 'Not approved') return;
+    var sal = q.salary === ym && salFix, parts = sh < 1 ? partsOf(q).map(function (y) { return { date: y.date, amount: r2(y.amount * sh) }; }) : partsOf(q), mine = function (y) { return sh < 1 ? y.amount * finPayShare(v, q, y, acct) : y.amount; }, paid = sh < 1 ? paysOf(q).reduce(function (n, y) { return n + mine(y); }, 0) : finPaid(q), open = PLAN_OPEN.indexOf(q.status) >= 0, appr = q.status === 'Approved' || q.status === 'Paid';
+    paysOf(q).forEach(function (p) { if (inM(p.date)) { rowOf(p.date).outPaid += mine(p); } });
     var given = paid;
     parts.forEach(function (pt) {
       var take = Math.min(given, pt.amount); given -= take; var rest = appr && q.status === 'Approved' && !q.closed ? r2(pt.amount - take) : 0;
@@ -5218,9 +5295,12 @@ function planLine(r) {
   if (!S.me || !(S.me.role === 'director' || S.me.admin || finPays(S.me))) return '';
   if (!(PLAN_OPEN.indexOf(r.status) >= 0 || r.status === 'Approved')) return '';
   var tym = today().slice(0, 7), d = r.needed < today() ? today() : r.needed, ym = d.slice(0, 7); if (ym > ymAdd(tym, 3)) return '';
-  var P = planData(acctOf(r), ym), row = P.rows.filter(function (x) { return x.wk === finWeekKey(d); })[0]; if (!row || row.left == null) return '';
-  var after = PLAN_OPEN.indexOf(r.status) >= 0 ? r2(row.left - r.amount) : null;
-  return '<div class="s" id="md-plan">' + di('calendar') + 'Week of ' + esc(wkLabel(row)) + ' in ' + esc(acctName(acctOf(r))) + ': left at the end ' + kc(row.left) + ' (forecast)' + (after != null ? ', ' + kc(after) + ' if this is approved' : '') + '. <button type="button" class="fin-linkbtn" data-a="planGo" data-id="' + esc(r.id) + '">Open the month plan</button></div>';
+  var one = function (y, n) {
+  var P = planData(y.a, ym), row = P.rows.filter(function (x) { return x.wk === finWeekKey(d); })[0]; if (!row || row.left == null) return '';
+  var after = PLAN_OPEN.indexOf(r.status) >= 0 ? r2(row.left - y.k) : null;
+  return '<div class="s" id="md-plan' + (n || '') + '">' + di('calendar') + 'Week of ' + esc(wkLabel(row)) + ' in ' + esc(acctName(y.a)) + ': left at the end ' + kc(row.left) + ' (forecast)' + (after != null ? ', ' + kc(after) + ' if this is approved' : '') + '. <button type="button" class="fin-linkbtn" data-a="planGo" data-id="' + esc(r.id) + '">Open the month plan</button></div>';
+  }, A = finReqAccts(r);
+  return A.length > 1 ? A.map(one).join('') : one({ a: acctOf(r), k: r.amount }, 0);
 }
 function scrTrf() {
   var can = iTrf(), L = toTrf(), g = {}, order = [], h = '<main><h1>Transfers</h1><div class="s m">Requests paid by bank transfer. Gloria makes the transfers on Monday and Friday. Write each one when the proof of payment comes, with its photo.</div>';
@@ -6373,11 +6453,13 @@ var H = {
     if (f.section && finPart(f.section) === 'C' && !String(f.supplier || '').trim()) miss.push('the supplier');
     if (multi && xs.length && !String(f.title || '').trim()) miss.push('the name of the request');
     if (miss.length) { S.ui.err = 'Still missing: ' + miss.join(', ') + '.'; return render(); }
+    var acs = [acFormRead(0)].concat(xs.map(function (x) { return acFormRead(x.i); })), acE = acErr(acs); if (acE) { S.ui.err = acE; return render(); }
     var nameOf = function (l) { return String(l).indexOf('new:') === 0 ? String(l).slice(4) : l === 'none' ? 'Not in the budget' : (LINE[l] ? LINE[l].name : ''); }, lname = nameOf(fl0), again = !!f.editId, items = null, title = f.what;
     if (multi) {
       /* the rows of the paper form: what, quantity, unit cost, each on its budget line */
       items = [{ line: fl0, lineName: lname, cause: f.cz0 || '', newTotal: f.yt0 || '', what: f.what, qty: isF ? Number(f.fqty) : q0, price: isF ? Number(f.fprice) : Number(f.price), unit: isF ? (f.funit || 'kg') : (f.qunit || ''), stock: isF ? Number(f.fstock) : null }];
       xs.forEach(function (x) { var fx = xFood(x.line); items.push({ line: x.line, lineName: nameOf(x.line), cause: f['cz' + x.i] || '', newTotal: f['yt' + x.i] || '', what: x.what, qty: xQty(x), price: Number(x.price), unit: fx ? (x.unit || 'kg') : (x.unit || ''), stock: fx ? Number(x.stock) : null }); });
+      items.forEach(function (it, i) { acPut(it, acs[i]); });
       title = String(f.title || '').trim() || (String(f.what).trim() + (xs.length ? ' and ' + xs.length + ' more' : ''));
       amount = formTotal(); fd = null; parts = null;
     }
@@ -6392,8 +6474,8 @@ var H = {
     }
     /* Chiwele chooses a line and the request is still reviewed; one that was already reviewed goes on as before */
     var rv = plain && canLine() && !(ptEd && ptEd.revBy && !ptEd.draft);
-    var res = again ? act('req_edit', { id: f.editId, rv: rv, forAct: factOf(f), section: f.section, what: title, amount: amount, line: fl0, lineName: lname, cause: f.cz0 || '', newTotal: f.yt0 || '', prio: f.prio, needed: f.needed, ends: f.ends || '', pay: f.pay, food: fd, parts: parts, items: items, people: ppl, reason: f.reason || '', why: f.why || '', purpose: askWhy() ? f.purpose || '' : undefined, supplier: f.supplier || '', friday: !!f.friday, salary: ptEd && ptEd.draft ? !!f.salary : undefined, cur: curX.cur, curAmount: curX.curAmount, rate: curX.rate, planned: askWhy() ? f.planned || '' : undefined, photo: f.photo || null, more: f.more || [], drop: f.drop || [], reimb: !!f.reimb })
-      : act('req_new', { id: rid, rv: rv, forAct: factOf(f), now: !!f.emg, behalf: f.behalf || '', section: f.section, what: title, amount: amount, line: fl0, lineName: lname, cause: f.cz0 || '', newTotal: f.yt0 || '', prio: f.prio, needed: f.needed, ends: f.ends || '', pay: f.pay, food: fd, parts: parts, items: items, people: ppl, reason: f.reason || '', why: f.why || '', purpose: askWhy() ? f.purpose || '' : '', planned: askWhy() ? f.planned || '' : (f.plan || isItemForm() ? 'yes' : ''), deadline: f.deadline || '', plan: f.plan || '', photo: f.photo || null, more: f.more || [], drop: f.drop || [], reimb: !!f.reimb, salary: !!f.salary, created: today(), supplier: f.supplier || '', friday: !!f.friday, cur: curX.cur, curAmount: curX.curAmount, rate: curX.rate });
+    var res = again ? act('req_edit', { id: f.editId, rv: rv, forAct: factOf(f), section: f.section, what: title, amount: amount, line: fl0, lineName: lname, acct: acs[0].acct, accts: acs[0].accts, cause: f.cz0 || '', newTotal: f.yt0 || '', prio: f.prio, needed: f.needed, ends: f.ends || '', pay: f.pay, food: fd, parts: parts, items: items, people: ppl, reason: f.reason || '', why: f.why || '', purpose: askWhy() ? f.purpose || '' : undefined, supplier: f.supplier || '', friday: !!f.friday, salary: ptEd && ptEd.draft ? !!f.salary : undefined, cur: curX.cur, curAmount: curX.curAmount, rate: curX.rate, planned: askWhy() ? f.planned || '' : undefined, photo: f.photo || null, more: f.more || [], drop: f.drop || [], reimb: !!f.reimb })
+      : act('req_new', { id: rid, rv: rv, forAct: factOf(f), now: !!f.emg, behalf: f.behalf || '', section: f.section, what: title, amount: amount, line: fl0, lineName: lname, acct: acs[0].acct, accts: acs[0].accts, cause: f.cz0 || '', newTotal: f.yt0 || '', prio: f.prio, needed: f.needed, ends: f.ends || '', pay: f.pay, food: fd, parts: parts, items: items, people: ppl, reason: f.reason || '', why: f.why || '', purpose: askWhy() ? f.purpose || '' : '', planned: askWhy() ? f.planned || '' : (f.plan || isItemForm() ? 'yes' : ''), deadline: f.deadline || '', plan: f.plan || '', photo: f.photo || null, more: f.more || [], drop: f.drop || [], reimb: !!f.reimb, salary: !!f.salary, created: today(), supplier: f.supplier || '', friday: !!f.friday, cur: curX.cur, curAmount: curX.curAmount, rate: curX.rate });
     if (!res.ok) { S.ui.err = errText(res.error); return render(); }
     if (ptEd && ptEd.draft) again = false;
     var wasEmg = !!f.emg; S.ui.form = {};
@@ -6426,8 +6508,8 @@ var H = {
     if (r) {
       var rr = act('req_split', { id: r.id, newId: uid(), idx: idx, section: m.sec, pay: m.pay }); if (!rr.ok) return stop(errText(rr.error));
       /* what is written in the review stays with its item */
-      var g = {}, k = 0; Object.keys(f).forEach(function (q) { if (!/^r[klnapqct]\d+$/.test(q)) g[q] = f[q]; });
-      L.forEach(function (it, i) { if (on(it, i)) return; ['rk', 'rl', 'rn', 'ra', 'rc', 'rt', 'rp', 'rq'].forEach(function (q) { if (f[q + i] !== undefined) g[q + k] = f[q + i]; }); k++; });
+      var g = {}, k = 0; Object.keys(f).forEach(function (q) { if (!/^(r[klnapqct]|s[abm])\d+$/.test(q)) g[q] = f[q]; });
+      L.forEach(function (it, i) { if (on(it, i)) return; ['rk', 'sa', 'sb', 'sm', 'rl', 'rn', 'ra', 'rc', 'rt', 'rp', 'rq'].forEach(function (q) { if (f[q + i] !== undefined) g[q + k] = f[q + i]; }); k++; });
       S.ui.form = g; S.ui.modal = null; S.ui.keepScroll = true; S.thanks = 'Moved to a new request. ' + (finEdu(m.sec) && m.sec !== r.section && !finIsEduRev(S.me) ? 'It goes first to the education reviewer.' : 'It is in To review.'); return render();
     }
     var mv = L.filter(on), kp = L.filter(function (it, i) { return !on(it, i); });
@@ -6440,8 +6522,8 @@ var H = {
   },
   itemDel: function (el) {
     var f = S.ui.form, n = Number(f.nx) || 0, k = Number(el.dataset.id); if (!(k >= 1 && k <= n)) return;
-    for (var i = k; i < n; i++) ['w', 'l', 'k', 'cz', 'yt', 'q', 'u', 'p', 's', 'v'].forEach(function (c) { f[c + i] = f[c + (i + 1)]; });
-    ['w', 'l', 'k', 'cz', 'yt', 'q', 'u', 'p', 's', 'v'].forEach(function (c) { delete f[c + n]; });
+    for (var i = k; i < n; i++) ['w', 'l', 'k', 'cz', 'yt', 'q', 'u', 'p', 's', 'v', 'rk', 'sa', 'sb', 'sm'].forEach(function (c) { f[c + i] = f[c + (i + 1)]; });
+    ['w', 'l', 'k', 'cz', 'yt', 'q', 'u', 'p', 's', 'v', 'rk', 'sa', 'sb', 'sm'].forEach(function (c) { delete f[c + n]; });
     f.nx = n - 1; S.ui.err = ''; S.ui.keepScroll = true; render();
   },
   openReq: function (el) { var r = finFind(V().requests, el.dataset.id); openModal({ type: 'req', id: el.dataset.id }, r && r.status === 'Paid' && !r.receipt ? { spent: String(r.amount) } : {}); },
@@ -6575,10 +6657,11 @@ var H = {
       gd.fqty = String(r.items[0].qty); gd.fprice = String(r.items[0].price); gd.funit = r.items[0].unit || 'kg'; em0(gd);
       for (var dk in gd) if (/^[pq]\d+$/.test(dk) && gd[dk] === '0') gd[dk] = '';
     }
+    (r.items || [r]).forEach(function (it, i) { if (it.acct || it.accts) acFill(S.ui.form, i, it, '', it.amount); });
     if (r.cur && r.rate > 0) {
       var g2 = S.ui.form, dv = function (v) { return v === '' || v == null ? v : String(Math.round(Number(v) / r.rate * 100) / 100); };
       g2.cur = r.cur; g2.rate = String(r.rate); g2.rateFor = r.cur; ['amount', 'price', 'fprice'].forEach(function (k) { if (k in g2) g2[k] = dv(g2[k]); });
-      for (var pk in g2) if (/^p\d+$/.test(pk)) g2[pk] = dv(g2[pk]);
+      for (var pk in g2) if (/^(p|sm)\d+$/.test(pk)) g2[pk] = dv(g2[pk]);
     }
     if (!el.fresh && !el.snap) S.ui.form = workTake('edit:' + r.id, S.ui.form);
     if (el.fill) el.fill(S.ui.form);
@@ -6614,6 +6697,7 @@ var H = {
     if (ls.some(function (x) { return x.newl && badAmt(x.newTotal); })) { S.ui.err = 'Write the amount for the year as a number.'; return render(); }
     if (ls.some(function (x) { return !x.line; })) { S.ui.err = ls.length === 1 ? 'Choose the budget line.' : 'Choose the budget line of every item.'; return render(); }
     if (finPart(r.section) === 'S' && !noBud(r.section) && ls.some(function (x) { return x.line === 'none' && !x.act; })) { S.ui.err = ERR.act; return render(); }
+    var acE = acErr(ls.map(function (x) { return { err: x.acErr }; })); if (acE) { S.ui.err = acE; return render(); }
     if (!f.prio && !r.prio) { S.ui.err = 'Choose the priority.'; return render(); }
     var kR = 1; if (r.cur && r.stage !== 'E') { if (!(Number(f.rrate) > 0)) { S.ui.err = ERR.rate; return render(); } kR = Number(f.rrate) / r.rate; }
     var rec = revItems(r, f); if (!rec) { S.ui.err = 'Write the quantities and unit costs as numbers.'; return render(); }
@@ -6714,6 +6798,13 @@ var H = {
   },
   budExtra: function (el) { openModal({ type: 'budextra', part: el && el.dataset.id === 'all' ? exPart() : 'S' }); },
   budExtraBack: function () { var x = S.ui.modal; openModal({ type: 'budextra', part: x.part }); },
+  acOpen: function (el) { var r = finFind(V().requests, el.dataset.id), m = {}; if (!r) return; (r.items || [r]).forEach(function (it, i) { acFill(m, i, it, finReqAcct(r), acAmt(r, i)); }); openModal({ type: 'racct', id: r.id }, m); },
+  acSave: function () {
+    var x = S.ui.modal, r = finFind(V().requests, x.id), stop = function (t) { S.ui.merr = t; render(); }; if (!r) return stop(ERR.id);
+    var L = (r.items || [r]).map(function (it, i) { return acRead(S.ui.m, i, acAmt(r, i)); }), e = acErr(L); if (e) return stop(e);
+    var res = act('req_acct', { id: r.id, list: L }); if (!res.ok) return stop(errText(res.error));
+    S.thanks = 'Account saved.'; S.thanksUndo = ''; H.openReq({ dataset: { id: r.id } });
+  },
   moveOpen: function (el) { var d = el.dataset; openModal({ type: 'xmove', id: d.id, idx: Number(d.idx), amount: Number(d.amt), part: S.ui.modal ? S.ui.modal.part : '' }, { line: '', name: '', total: '' }); },
   moveSave: function () {
     var x = S.ui.modal, m = S.ui.m, o = moveItem(x), stop = function (t) { S.ui.merr = t; render(); }, l = m.line, nm = ''; if (!o || !o.it) return stop(ERR.id);
@@ -7287,15 +7378,16 @@ document.addEventListener('input', function (ev) {
     var words1 = S.ui.tab === 'new' && canLine() && /^(what|title|w\d+)$/.test(t.dataset.f), plain1 = words1 && plainAsk();
     S.ui.form[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value;
     if (words1 && plainAsk() !== plain1) { S.ui.keepScroll = true; render(); return; }
-    if (t.dataset.f === 'section') { S.ui.form.line = ''; for (var xi = 0; xi <= (Number(S.ui.form.nx) || 0); xi++) { if (xi) S.ui.form['l' + xi] = ''; delete S.ui.form['k' + xi]; delete S.ui.form['cz' + xi]; delete S.ui.form['yt' + xi]; } }
+    if (t.dataset.f === 'section') { S.ui.form.line = ''; for (var xi = 0; xi <= (Number(S.ui.form.nx) || 0); xi++) { if (xi) S.ui.form['l' + xi] = ''; delete S.ui.form['k' + xi]; delete S.ui.form['cz' + xi]; delete S.ui.form['yt' + xi]; ['rk', 'sa', 'sb', 'sm'].forEach(function (c) { delete S.ui.form[c + xi]; }); } }
     if (t.dataset.f === 'month') formMonth();
     if (t.dataset.vp) vePreview();
     if (t.dataset.r) { if (t.dataset.ks) S.ui.keepScroll = true; render(); return; }
     if (t.dataset.mo) { var mt = document.getElementById('mo-total'); if (mt) mt.textContent = money(moTotal()); }
     if (t.dataset.ek) { var ek = document.getElementById('acc-expk'); if (ek) ek.textContent = expKText(today().slice(0, 7)); }
     if (t.dataset.b) refreshBoxes();
+    acNote();
   } else if (t.dataset.m) {
-    S.ui.m[t.dataset.m] = t.type === 'checkbox' ? t.checked : t.value;
+    S.ui.m[t.dataset.m] = t.type === 'checkbox' ? t.checked : t.value; if (!t.dataset.r) acNote();
     if (t.id === 'bm-amt') { var bp = document.getElementById('bm-prev'); if (bp) bp.innerHTML = bmPrev(); }
     if (t.dataset.mx) { var mk = document.getElementById('me-k'); if (mk) mk.textContent = meK(); }
     if (t.dataset.r) { if (t.dataset.m === 'section') S.ui.m.line = ''; if (t.id === 'xm-line' || /^bm-/.test(t.id)) S.ui.merr = ''; if (t.id === 'bm-toSec') { S.ui.m.to = S.ui.m.from = ''; S.ui.m.fromSec = t.value; } if (t.id === 'bm-to' && S.ui.m.from === t.value) S.ui.m.from = ''; if (t.id === 'bm-fromSec') S.ui.m.from = ''; if (t.id === 'da-line') S.ui.m.cat = t.value ? lineCat(t.value) : ''; render(); }
